@@ -2,6 +2,7 @@
 
 Usage: python tools/remaster.py <unzipped bundle dir>
 """
+import json
 import sys
 from pathlib import Path
 
@@ -138,3 +139,60 @@ for name in ("dongwu_da.jpg", "dongwu_xiao.jpg"):
 
 save(caustic_water(), "shui.jpg")
 print("regenerated shui.jpg")
+
+
+# In-game UI: the flat black counters and round button plates become warm carved wood.
+ATLAS = ROOT / "res/atlas/PastureUI"
+
+
+def wood_plate(w, h, radius, k=4):
+    W, H = w * k, h * k
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+
+    def mask(inset, r):
+        dx = np.maximum(np.maximum(inset + r - xx, xx - (W - 1 - inset - r)), 0)
+        dy = np.maximum(np.maximum(inset + r - yy, yy - (H - 1 - inset - r)), 0)
+        return np.clip(r - np.hypot(dx, dy) + 0.5, 0, 1)
+
+    t = yy / H
+    grain = noise(H, W, 3, 3)
+    face = np.array([0.56, 0.35, 0.18]) * (1 - t[..., None]) + np.array([0.40, 0.23, 0.11]) * t[..., None]
+    face = face * (0.90 + 0.2 * grain[..., None])
+    rim = np.array([1.0, 0.80, 0.36]) * (1.05 - 0.35 * t[..., None])
+    outer, gold, inner = mask(0, radius * k), mask(1.2 * k, (radius - 1.2) * k), mask(4 * k, (radius - 4) * k)
+    col = np.array([0.27, 0.15, 0.07]) * np.ones((H, W, 3))
+    col = col * (1 - gold[..., None]) + rim * gold[..., None]
+    col = col * (1 - inner[..., None]) + face * inner[..., None]
+    out = np.dstack([np.clip(col, 0, 1), outer])
+    return Image.fromarray((out * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
+
+
+frames = json.loads((ATLAS / "Main.atlas").read_text())["frames"]
+sheet = Image.open(ATLAS / "Main.png").convert("RGBA")
+for key, radius in (("zjm_02.png", 23), ("zjm_04.png", 29)):
+    f = frames[key]["frame"]
+    sheet.paste(wood_plate(f["w"], f["h"], radius), (f["x"], f["y"]))
+sheet.save(ATLAS / "Main.png", "PNG", optimize=True)
+print("repainted UI plates")
+
+# The portrait title art was squashed into a 12:7 landscape slot; crop it and extend sky and meadow sideways instead.
+TITLE = ROOT / "PastureUI/Loading/loading_05.jpg"
+art = np.asarray(Image.open(TITLE).convert("RGB")).astype(float)[520:1320]
+side = (round(len(art) * 12 / 7) - art.shape[1]) // 2
+
+
+def edge(col):
+    c = np.pad(col, ((12, 12), (0, 0)), mode="edge")
+    c = np.stack([np.convolve(c[:, k], np.ones(25) / 25, "valid") for k in range(3)], 1)
+    return np.repeat(c[:, None], side, 1)
+
+
+wide = np.concatenate([edge(art[:, 4]), art, edge(art[:, 940])], 1)
+for x0, col in ((side, art[:, 4]), (side + 940, art[:, 940])):      # feather the joins
+    ref = edge(col)[:, 0]
+    for k in range(20):
+        x = x0 + k
+        w = 1 - k / 20 if x0 == side else k / 20
+        wide[:, x] = wide[:, x] * (1 - w) + ref * w
+Image.fromarray(wide.clip(0, 255).astype(np.uint8)).resize((1800, 1050), Image.LANCZOS).save(TITLE, "JPEG", quality=88)
+print("recomposed title art")

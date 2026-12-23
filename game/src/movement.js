@@ -1,9 +1,6 @@
-/* Poultry Farm — Enhancement layer v6.
- * Runs on top of the original game and its v5 desktop layer: it only wraps existing hooks,
- * so all gameplay, saves and models stay the original ones.
- *  - Graphics: anisotropic texture filtering, cinematic colour grade + vignette, optional bloom glow.
- *  - Movement: acceleration ramp, sprint-synced animation speed, lean into turns, footstep dust.
- */
+// ============================================================================
+// 4F-2. Movement feel (acceleration, lean, footstep dust) and optional glow
+// ============================================================================
 (function(){
   'use strict';
   const prevReady = window.__onPoultryBundleReady;
@@ -38,8 +35,6 @@
     }
 
     function applyGrade(){
-      const cv = document.querySelector('canvas');
-      if(cv) cv.style.filter = FX.grade ? 'saturate(0.94) contrast(1.07) brightness(1.03)' : '';
       document.getElementById('enhVignette').style.opacity = FX.grade ? '1' : '0';
       const b = document.getElementById('btnGrade');
       if(b){ b.classList.toggle('act', FX.grade); }
@@ -54,7 +49,7 @@
           if(!bloomPP){
             bloomPP = new Laya.PostProcess();
             const bloom = new Laya.BloomEffect();
-            bloom.intensity = 0.7; bloom.threshold = 0.82; bloom.softKnee = 0.55;
+            bloom.intensity = 0.45; bloom.threshold = 0.90; bloom.softKnee = 0.55;
             bloom.diffusion = 6;
             bloom.color = new Laya.Color(1.0, 0.96, 0.88, 1);
             bloomPP.addEffect(bloom);
@@ -66,20 +61,12 @@
       } catch(e){ console.warn('glow unavailable', e); FX.glow = false; }
     }
 
-    function addButtons(){
-      const hud = document.getElementById('pcHud');
-      if(!hud || document.getElementById('btnGrade')) return;
-      const sep = document.createElement('span'); sep.className = 'sep';
-      const mk = (id, label, title, fn) => {
-        const b = document.createElement('button'); b.id = id; b.textContent = label; b.title = title;
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); saveFX(); });
-        return b;
-      };
-      const help = hud.querySelector('button:last-child');
-      hud.insertBefore(sep, help);
-      hud.insertBefore(mk('btnGrade', '🎨', 'Cinematic colour grade + vignette', () => { FX.grade = !FX.grade; applyGrade(); }), help);
-      hud.insertBefore(mk('btnGlow', '✨', 'Bloom glow (heavier on GPU)', () => { FX.glow = !FX.glow; applyGlow(); }), help);
+    function bindButtons(){
+      const on = (id, fn) => document.getElementById(id).addEventListener('click', function(e){ e.stopPropagation(); this.blur(); fn(); saveFX(); });
+      on('btnGrade', () => { FX.grade = !FX.grade; applyGrade(); });
+      on('btnGlow', () => { FX.glow = !FX.glow; applyGlow(); });
     }
+    bindButtons();
 
     const yeInit = Ye.prototype.init;
     Ye.prototype.init = function(light, scene3D){
@@ -90,7 +77,7 @@
         modelNode = charNode && charNode.getChildByName('model');
         camera = hn.Instance && hn.Instance.mainCamera;
         upgradeTextures(scene3D);
-        addButtons(); applyGrade(); applyGlow();
+        applyGrade(); applyGlow();
         buildDust();
       } catch(e){ console.warn('enhance init', e); }
     };

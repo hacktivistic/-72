@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<title>Poultry Farm</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(180deg,#4eb5ff 0%,#8cd4ff 60%,#b8e8ff 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;touch-action:none}
+canvas{display:block;outline:none;cursor:grab}
+canvas.orbiting{cursor:grabbing}
+
+#bootOverlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(ellipse at 50% 35%,#3aa2f5 0%,#1a5aa6 100%);color:#fff;transition:opacity .45s ease}
+#bootOverlay.done{opacity:0;pointer-events:none}
+.boot-title{font-size:38px;font-weight:800;letter-spacing:.04em;text-shadow:0 4px 18px rgba(0,25,65,.45)}
+.boot-sub{font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:#d6efff;opacity:.92}
+.boot-bar-wrap{width:min(400px,80vw);height:14px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden;box-shadow:inset 0 2px 6px rgba(0,0,0,.25)}
+.boot-bar{width:0%;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffe05d,#ff9f2e);transition:width .12s linear}
+.boot-status{font-size:13px;color:#e8f6ff;font-variant-numeric:tabular-nums}
+
+/* Compact Top-Right Desktop Toolbar */
+#pcHud{position:fixed;top:10px;right:12px;z-index:5000;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;max-width:calc(100vw - 24px);padding:5px 9px;border-radius:13px;background:rgba(14,22,38,.72);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#eef6ff;font-size:12px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.28);transition:opacity .25s,transform .25s}
+#pcHud.hidden{opacity:0;pointer-events:none;transform:translateY(-14px)}
+#pcHud button{appearance:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.10);color:#fff;font:600 12px/1 inherit;padding:6px 9px;border-radius:8px;cursor:pointer;transition:background .15s,border-color .15s,transform .08s;white-space:nowrap}
+#pcHud button:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.35)}
+#pcHud button:active{transform:scale(.95)}
+#pcHud button.act{background:linear-gradient(180deg,#ffca47,#f59a1a);color:#1f1300;border-color:#ffe082}
+#pcHud button.lock-on{background:linear-gradient(180deg,#62e6a8,#24b374);color:#042416;border-color:#a5f5cf}
+#pcHud button.ultra-on{background:linear-gradient(180deg,#7ee7ff,#2da5ff);color:#021d33;border-color:#b8f0ff}
+#pcHud .sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 2px}
+
+#pcHelp{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:4999;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(14,22,38,.66);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#e6f2ff;font-size:12px;letter-spacing:.02em;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.22);transition:opacity .4s}
+#pcHelp.hidden{opacity:0}
+#pcHelp b{color:#ffd257;font-weight:700}
+
+#pcToast{position:fixed;top:58px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:5001;padding:7px 16px;border-radius:999px;background:rgba(14,22,38,.88);border:1px solid rgba(255,212,92,.48);color:#fff6dc;font-size:13px;font-weight:700;letter-spacing:.03em;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#pcToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+#fpReticle{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4998;width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,215,90,.45);box-shadow:0 0 6px rgba(0,0,0,.45);pointer-events:none;opacity:0;transition:opacity .2s}
+#fpReticle.show{opacity:1}
+/*@@include ui.css*/
+</style>
+</head>
+<body>
+<div id="bootOverlay">
+  <div class="boot-title">POULTRY FARM</div>
+  <div class="boot-sub">Island Life</div>
+  <div class="boot-bar-wrap"><div class="boot-bar" id="bootBar"></div></div>
+  <div class="boot-status" id="bootStatus">Unpacking 3D Ultra farm assets…</div>
+</div>
+
+<button id="pfGear" hidden title="Settings (Key H)" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4L10.600 6a7.600 7.600 0 0 0-1.700 1l-2.400-1-2 3.400L6.600 11a7.700 7.700 0 0 0 0 2l-2.100 1.600 2 3.400 2.400-1a7.600 7.600 0 0 0 1.700 1l.4 2.500h4l.4-2.500a7.600 7.600 0 0 0 1.700-1l2.400 1 2-3.400zM13 15.200a3.200 3.200 0 1 1 0-6.400 3.200 3.200 0 0 1 0 6.400z"/></svg></button>
+<div id="pcHud" class="hidden" hidden>
+  <div class="pfRow"><span class="pfLab">Camera</span>
+    <div class="pfGrid">
+      <button id="btnCam0" class="act" title="Follow camera (Key 1)">Follow</button>
+      <button id="btnCam1" title="First-person (Key 2 or V)">First person</button>
+      <button id="btnCam2" title="Scenic camera (Key 3)">Scenic</button>
+      <button id="btnCam3" title="Farm overview (Key 4)">Overview</button>
+      <button id="btnLock" title="Mouse look (Key L)">Mouse look</button>
+      <button id="btnCamR" title="Reset camera (Key R)">Reset</button>
+    </div></div>
+  <div class="pfRow"><span class="pfLab">World</span>
+    <div class="pfGrid">
+      <button id="btnAtmo" title="Change time of day (Key G)">☀️ Sunny</button>
+      <button id="btnCycle" title="Day and night cycle (Key T)">Day cycle</button>
+    </div></div>
+  <div class="pfRow"><span class="pfLab">Graphics</span>
+    <div class="pfGrid">
+      <button id="btnUltra" class="ultra-on" title="Ultra or High graphics (Key U)">Ultra</button>
+      <button id="btnGlow" title="Soft glow, heavier on the graphics card">Glow</button>
+      <button id="btnGrade" title="Cinematic edges">Cinematic</button>
+      <button id="btnFull" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2.500H6.500V9zm11-5h5v5h-2.500V6.500H15zM4 15h2.500v2.500H9V20H4zm13.500 0H20v5h-5v-2.500h2.500z"/></svg> Full</button>
+    </div></div>
+  <div class="pfRow"><span class="pfLab">Sound &amp; help</span>
+    <div class="pfGrid">
+      <button id="btnSfx" class="act" title="Sound (Key M)">🔊</button>
+      <button id="btnHide" title="Show the controls">Controls</button>
+    </div></div>
+</div>
+
+<div id="pfQuest" hidden>
+  <div id="pfQIcon"></div>
+  <div class="pfQBody"><div class="pfQTop"><span id="pfQText"></span><span id="pfQPay"></span></div>
+    <div class="pfQTrack"><div id="pfQBar"></div><span id="pfQNum"></span></div></div>
+</div>
+<div id="pfFloat"></div>
+<div id="enhVignette"></div>
+
+<div id="pcHelp" hidden>
+  <span><b>WASD / Arrows</b> Move</span>
+  <span><b>Shift</b> Sprint</span>
+  <span><b>Drag Canvas / Q·E</b> Look</span>
+  <span><b>Scroll / -·=</b> Zoom</span>
+  <span><b>V</b> 1st / Low 3rd</span>
+  <span><b>Space</b> Jump / Collect / Shake</span>
+  <span><b>H</b> Settings</span>
+</div>
+
+<div id="fpReticle"></div>
+<div id="pcToast"></div>
+
+<script>
+(function(){
+'use strict';
+
+// ============================================================================
+// 1. Offline Ad & Platform SDK Stubs (instant rewards, zero network requests)
+// ============================================================================
+window.to2 = true;
+window.splashAd = true;
+window.gGame = { id: 4005819, name: 'Poultry_Farm', show_banner: 0 };
+window.ADManageLaya = {
+  getInstance: function(){
+    return {
+      glc: function(){},
+      xsi: function(cb){ if(typeof cb==='function') cb(true); },
+      xsv: function(cb){ if(typeof cb==='function') cb(true); },
+      showBanner: function(){},
+      hideBanner: function(){}
+    };
+  }
+};
+window.ggmgr = {
+  xsi_start: function(cb){ if(typeof cb==='function') cb(); },
+  slp: function(){},
+  showVideo: function(cb){ if(typeof cb==='function') cb(true); },
+  showInterstitial: function(cb){ if(typeof cb==='function') cb(true); }
+};
+window.h5sdk = {
+  init: function(){},
+  gameLoadingCompleted: function(){},
+  athenaSend: function(){},
+  adConfig: function(){},
+  adBreak: function(o){ if(o && o.adBreakDone) o.adBreakDone({breakStatus:'viewed'}); }
+};
+
+// ============================================================================
+// 2. Embedded Virtual Filesystem (VFS) + Fast ZIP Inflater
+// ============================================================================
+const VFS_BYTES = Object.create(null);
+const VFS_URLS = Object.create(null);
+const VFS_TEXT = Object.create(null);
+window.fileObj = new Proxy(VFS_URLS, {
+  get: function(target, prop){
+    if(typeof prop !== 'string') return target[prop];
+    if(prop in target) return target[prop];
+    const nk = normPath(prop);
+    return nk ? target[nk] : undefined;
+  },
+  has: function(target, prop){
+    if(typeof prop !== 'string') return prop in target;
+    return (prop in target) || !!normPath(prop);
+  }
+});
+
+function normPath(raw){
+  if(!raw || typeof raw !== 'string') return '';
+  let s = raw.split('?')[0].split('#')[0];
+  if(VFS_BYTES[s]) return s;
+  s = s.replace(/^\.\//, '');
+  if(VFS_BYTES[s]) return s;
+  if(s.indexOf('..') !== -1){
+    const parts = s.split('/'), out = [];
+    for(let i=0;i<parts.length;i++){
+      if(parts[i]==='..') out.pop();
+      else if(parts[i] && parts[i]!=='.') out.push(parts[i]);
+    }
+    s = out.join('/');
+    if(VFS_BYTES[s]) return s;
+  }
+  const idx = s.indexOf('subpackageModel/');
+  if(idx !== -1 && VFS_BYTES[s.slice(idx)]) return s.slice(idx);
+  const idx2 = s.indexOf('res/');
+  if(idx2 !== -1 && VFS_BYTES[s.slice(idx2)]) return s.slice(idx2);
+  const idx3 = s.indexOf('PastureUI/');
+  if(idx3 !== -1 && VFS_BYTES[s.slice(idx3)]) return s.slice(idx3);
+  const idx4 = s.indexOf('anis/');
+  if(idx4 !== -1 && VFS_BYTES[s.slice(idx4)]) return s.slice(idx4);
+  const base = s.slice(s.lastIndexOf('/')+1);
+  if(VFS_BYTES[base]) return base;
+  return '';
+}
+
+function guessMime(name){
+  const ext = name.slice(name.lastIndexOf('.')+1).toLowerCase();
+  if(ext==='js') return 'application/javascript';
+  if(ext==='json'||ext==='atlas'||ext==='ls'||ext==='lmat'||ext==='ani') return 'application/json';
+  if(ext==='png') return 'image/png';
+  if(ext==='jpg'||ext==='jpeg') return 'image/jpeg';
+  if(ext==='webp') return 'image/webp';
+  if(ext==='txt'||ext==='csv') return 'text/plain;charset=utf-8';
+  return 'application/octet-stream';
+}
+
+const OrigXHR = window.XMLHttpRequest;
+const URL_TO_KEY = Object.create(null);
+
+function PatchedXHR(){
+  const xhr = new OrigXHR();
+  let _vfsKey = null;
+  let _respType = '';
+  const origOpen = xhr.open.bind(xhr);
+  const origSend = xhr.send.bind(xhr);
+  const origSetHeader = xhr.setRequestHeader.bind(xhr);
+
+  xhr.open = function(method, url){
+    _vfsKey = null;
+    if(typeof url === 'string'){
+      if(URL_TO_KEY[url]) _vfsKey = URL_TO_KEY[url];
+      else {
+        const nk = normPath(url);
+        if(nk) _vfsKey = nk;
+      }
+    }
+    if(!_vfsKey){
+      if(typeof url === 'string' && (url.indexOf('aa_https://')!==-1 || url.indexOf('subpackageAudio/')!==-1 || url.indexOf('umeng.com')!==-1 || url.indexOf('hammercn.com')!==-1)){
+        _vfsKey = '__EMPTY__';
+        return;
+      }
+      return origOpen.apply(xhr, arguments);
+    }
+  };
+  xhr.setRequestHeader = function(){
+    if(_vfsKey) return;
+    return origSetHeader.apply(xhr, arguments);
+  };
+  Object.defineProperty(xhr, 'responseType', {
+    get: function(){ return _vfsKey ? _respType : Object.getOwnPropertyDescriptor(OrigXHR.prototype, 'responseType').get.call(xhr); },
+    set: function(v){
+      _respType = v || '';
+      if(!_vfsKey) Object.getOwnPropertyDescriptor(OrigXHR.prototype, 'responseType').set.call(xhr, v);
+    },
+    configurable: true
+  });
+  xhr.send = function(){
+    if(!_vfsKey) return origSend.apply(xhr, arguments);
+    const key = _vfsKey;
+    const rt = _respType;
+    setTimeout(function(){
+      if(key === '__EMPTY__'){
+        try{
+          Object.defineProperty(xhr,'readyState',{value:4,configurable:true});
+          Object.defineProperty(xhr,'status',{value:404,configurable:true});
+          if(typeof xhr.onerror==='function') xhr.onerror(new ProgressEvent('error'));
+        }catch(_){}
+        return;
+      }
+      const bytes = VFS_BYTES[key];
+      let payload;
+      if(rt === 'arraybuffer'){
+        payload = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      } else if(rt === 'blob'){
+        payload = new Blob([bytes], {type: guessMime(key)});
+      } else {
+        if(!VFS_TEXT[key]) VFS_TEXT[key] = new TextDecoder('utf-8').decode(bytes);
+        payload = rt === 'json' ? JSON.parse(VFS_TEXT[key]) : VFS_TEXT[key];
+      }
+      Object.defineProperty(xhr,'readyState',{value:4,configurable:true});
+      Object.defineProperty(xhr,'status',{value:200,configurable:true});
+      Object.defineProperty(xhr,'statusText',{value:'OK',configurable:true});
+      Object.defineProperty(xhr,'response',{value:payload,configurable:true});
+      if(rt===''||rt==='text') Object.defineProperty(xhr,'responseText',{value:payload,configurable:true});
+      if(typeof xhr.onload==='function') xhr.onload(new ProgressEvent('load'));
+      if(typeof xhr.onreadystatechange==='function') xhr.onreadystatechange();
+    }, 0);
+  };
+  return xhr;
+}
+PatchedXHR.prototype = OrigXHR.prototype;
+window.XMLHttpRequest = PatchedXHR;
+
+async function inflateRaw(u8){
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(u8);
+  writer.close();
+  const ab = await new Response(ds.readable).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+async function unpackEmbeddedZip(b64, onProgress){
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) buf[i] = bin.charCodeAt(i);
+  const dv = new DataView(buf.buffer);
+
+  let eocd = -1;
+  for(let i=buf.length-22; i>=Math.max(0, buf.length-65560); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd === -1) throw new Error('Embedded archive corrupt');
+
+  const total = dv.getUint16(eocd + 10, true);
+  let ptr = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8');
+
+  const tasks = [];
+  for(let idx=0; idx<total; idx++){
+    if(dv.getUint32(ptr, true) !== 0x02014b50) break;
+    const method = dv.getUint16(ptr + 10, true);
+    const compSize = dv.getUint32(ptr + 20, true);
+    const nameLen = dv.getUint16(ptr + 28, true);
+    const extraLen = dv.getUint16(ptr + 30, true);
+    const commentLen = dv.getUint16(ptr + 32, true);
+    const localOff = dv.getUint32(ptr + 42, true);
+    const name = dec.decode(buf.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+    if(name.endsWith('/')) continue;
+
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataOff = localOff + 30 + lNameLen + lExtraLen;
+    const rawSlice = buf.subarray(dataOff, dataOff + compSize);
+    tasks.push({ name, method, rawSlice });
+  }
+
+  const BATCH = 24;
+  let done = 0;
+  for(let i=0; i<tasks.length; i+=BATCH){
+    const slice = tasks.slice(i, i+BATCH);
+    await Promise.all(slice.map(async t => {
+      const data = t.method === 0 ? t.rawSlice : await inflateRaw(t.rawSlice);
+      VFS_BYTES[t.name] = data;
+      const blobUrl = URL.createObjectURL(new Blob([data], {type: guessMime(t.name)}));
+      VFS_URLS[t.name] = blobUrl;
+      VFS_URLS['./' + t.name] = blobUrl;
+      URL_TO_KEY[blobUrl] = t.name;
+      done++;
+    }));
+    if(onProgress) onProgress(done / tasks.length);
+  }
+}
+
+// ============================================================================
+// 3. Cozy Nature Ambience + Coastal Breeze + Procedural Foley Audio Engine
+// ============================================================================
+const FarmAudio = {
+  ctx: null, muted: false, bgmTimer: null, bgmStep: 0, birdTimer: null, breezeGain: null,
+  init(){
+    if(this.ctx){ if(this.ctx.state==='suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    try {
+      this.ctx = new AC();
+      this.startNatureAmbience();
+    } catch(_){}
+  },
+  startNatureAmbience(){
+    if(!this.ctx || this.breezeGain) return;
+    const c = this.ctx;
+    const len = c.sampleRate * 3;
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    let b0=0, b1=0, b2=0;
+    for(let i=0;i<len;i++){
+      const w = Math.random()*2 - 1;
+      b0 = 0.997*b0 + w*0.029;
+      b1 = 0.985*b1 + w*0.032;
+      b2 = 0.950*b2 + w*0.048;
+      d[i] = (b0 + b1 + b2) * 0.14;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const filt = c.createBiquadFilter();
+    filt.type = 'bandpass'; filt.frequency.value = 380; filt.Q.value = 0.8;
+    const g = c.createGain();
+    g.gain.value = this.muted ? 0 : 0.045;
+    src.connect(filt); filt.connect(g); g.connect(c.destination);
+    src.start();
+    this.breezeGain = g;
+
+    this.birdTimer = setInterval(()=>{
+      if(this.muted || !this.ctx || this.ctx.state!=='running') return;
+      if(Math.random() > 0.48) return;
+      const base = 1850 + Math.random()*950;
+      this.tone(base, 0.08, 0.018, 'sine', base * 1.28);
+      setTimeout(()=>this.tone(base * 1.12, 0.09, 0.016, 'sine', base * 0.92), 105);
+      if(Math.random() > 0.45) setTimeout(()=>this.tone(base * 1.22, 0.07, 0.014, 'sine', base * 1.42), 220);
+    }, 3200);
+  },
+  tone(freq, dur, vol, type, endFreq){
+    if(this.muted || !this.ctx || this.ctx.state!=='running') return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, t);
+    if(endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  playKey(url){
+    if(this.muted) return;
+    this.init();
+    if(!this.ctx || this.ctx.state!=='running') return;
+    const u = String(url || '').toLowerCase();
+    if(u.includes('gold_coin')){
+      this.tone(880, 0.09, 0.075, 'sine', 1320);
+      setTimeout(()=>this.tone(1320, 0.14, 0.065, 'triangle', 1760), 45);
+    } else if(u.includes('use_gold_coin')){
+      this.tone(740, 0.08, 0.055, 'triangle', 980);
+    } else if(u.includes('unlock')){
+      [523.25, 659.25, 783.99, 1046.5].forEach((f,i)=>setTimeout(()=>this.tone(f, 0.22, 0.085, 'triangle'), i*60));
+    } else if(u.includes('btn_click')){
+      this.tone(620, 0.05, 0.065, 'sine', 420);
+    } else if(u.includes('honey')){
+      this.tone(480, 0.11, 0.085, 'sine', 820);
+    } else if(u.includes('kanshu') || u.includes('pugong')){
+      this.tone(190, 0.09, 0.10, 'triangle', 85);
+    } else if(u.includes('weishi')){
+      this.tone(540, 0.07, 0.055, 'sine', 720);
+    } else if(u.includes('dog')){
+      this.tone(360, 0.08, 0.085, 'sawtooth', 520);
+      setTimeout(()=>this.tone(410, 0.09, 0.075, 'sawtooth', 290), 95);
+    } else if(u.includes('animal')){
+      this.tone(420, 0.07, 0.055, 'triangle', 600);
+    } else {
+      this.tone(520, 0.06, 0.045, 'sine', 660);
+    }
+  },
+  startBgm(){
+    if(this.bgmTimer) return;
+    const notes = [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 329.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66, 261.63, 0];
+    this.bgmTimer = setInterval(()=>{
+      if(this.muted || !this.ctx || this.ctx.state!=='running') return;
+      const n = notes[this.bgmStep % notes.length];
+      this.bgmStep++;
+      if(n > 0) this.tone(n, 0.34, 0.018, 'sine');
+    }, 480);
+  },
+  toggleMute(){
+    this.muted = !this.muted;
+    if(!this.muted) this.init();
+    if(this.breezeGain && this.ctx){
+      this.breezeGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
+    }
+    return !this.muted;
+  }
+};
+window.addEventListener('pointerdown', ()=>{ FarmAudio.init(); FarmAudio.startBgm(); }, {once:true});
+window.addEventListener('keydown', ()=>{ FarmAudio.init(); FarmAudio.startBgm(); }, {once:true});
+
+/*@@include art.js*/
+
+// ============================================================================
+// 4. Full-Map Zero-Culling Engine + Ultra Living Archipelago + PC Controls
+// ============================================================================
+let toastTm = 0;
+function showToast(msg){
+  const el = document.getElementById('pcToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTm);
+  toastTm = setTimeout(()=>el.classList.remove('show'), 1600);
+}
+
+function lerp(a, b, t){ return a + (b - a) * t; }
+function lerpArr(a, b, t){ return a.map((v, i) => v + (b[i] - v) * t); }
+
+window.__onPoultryBundleReady = function(PF){
+  const { hn, Dn, Ue, Ye, Qe, Ee, Ti, Di, Pi, Ni, Re, In, ze, Fn, Vn, Bn } = PF;
+
+  try { Qe.Instance.statusBarHeight = 10; } catch(_){}
+  try {
+    Laya.stage.frameRate = Laya.Stage.FRAME_FAST;
+    Laya.stage.bgColor = '#5ab8ff';
+  } catch(_){}
+
+  Laya.SoundManager.playSound = function(url){ FarmAudio.playKey(url); return null; };
+  Laya.SoundManager.playMusic = function(){ FarmAudio.startBgm(); return null; };
+
+  // ==========================================================================
+  // 4A. PERMANENT CHUNK CULLING FIX — KEEP 100% OF MAP CHUNKS RENDERED ALWAYS!
+  // ==========================================================================
+  Re.nearX = 999;
+  Re.nearMinZ = -999;
+  Re.nearMaxZ = 999;
+  Re.slowScale = 1.0; // Never throttle desktop landscape to 60% mobile animal density!
+
+  function forceAllChunksVisible(){
+    try {
+      const dic = In && In.Instance && In.Instance.baseBlockDataDic;
+      if(!dic) return;
+      for(const k in dic){
+        const entry = dic[k];
+        if(entry && entry.blockModel && !entry.blockModel.destroyed){
+          if(!entry.blockModel.active) entry.blockModel.active = true;
+        }
+      }
+    } catch(_){}
+  }
+
+  // Override Re culling methods completely so chunks NEVER pop out or vanish!
+  const origReInit = Re.prototype.init;
+  Re.prototype.init = function(){
+    this.mPScale = 1.0;
+    this.mMScale = 1.0;
+    this.nearXlength = 999;
+    this.nearZlength = 999;
+    const wasInited = this.isInited;
+    if(!wasInited){
+      try { origReInit.call(this); } catch(_){}
+    }
+    this.isInited = true;
+    forceAllChunksVisible();
+  };
+  Re.prototype.isNearOfCharacter = function(){ return true; };
+  Re.prototype.enterDifferentBlock = function(){ forceAllChunksVisible(); };
+  Re.prototype.hideBlockAroundPosition = function(){ /* Disabled for full-map PC rendering */ };
+
+  // Also ensure every newly added/unlocked block immediately activates & casts crisp shadows
+  if(In && In.prototype && In.prototype.addBaseBlockModel){
+    const origAddBlock = In.prototype.addBaseBlockModel;
+    In.prototype.addBaseBlockModel = function(blockItem, modelNode){
+      const res = origAddBlock.call(this, blockItem, modelNode);
+      if(modelNode && !modelNode.destroyed){
+        modelNode.active = true;
+        try {
+          const enableShadows = (node, depth) => {
+            if(!node || depth > 5) return;
+            if(node.meshRenderer){
+              node.meshRenderer.receiveShadow = true;
+              const nm = (node.name || '').toLowerCase();
+              if(nm.indexOf('shu')!==-1 || nm.indexOf('tree')!==-1 || nm.indexOf('warehouse')!==-1 || nm.indexOf('shop')!==-1 || nm.indexOf('fence')!==-1){
+                node.meshRenderer.castShadow = true;
+              }
+            }
+            for(let i=0;i<node.numChildren;i++) enableShadows(node.getChildAt(i), depth+1);
+          };
+          enableShadows(modelNode, 0);
+        } catch(_){}
+      }
+      return res;
+    };
+  }
+
+  // Auto-fit tall mobile dialogs & GiftDog/Reward popups cleanly inside landscape desktop viewport
+  const origDlgOpen = Laya.Dialog.prototype.open;
+  Laya.Dialog.prototype.open = function(){
+    const res = origDlgOpen.apply(this, arguments);
+    const dlg = this;
+    setTimeout(function(){
+      try {
+        if(!dlg || dlg.destroyed || dlg.mouseThrough) return;
+        for(let i=0;i<dlg.numChildren;i++){
+          const ch = dlg.getChildAt(i);
+          if(!ch) continue;
+          // Fit tall panels (Warehouse, Settings, Confirmation, etc.)
+          if(ch.height && ch.height > 740 && ch.height < 1200){
+            const sc = Math.min(1, 740 / ch.height);
+            ch.scaleX = sc; ch.scaleY = sc;
+            ch.centerY = 0;
+          }
+          // Keep GiftDog / DropProp reward close-X button (top: -284) safely inside 900px landscape height
+          if(ch.width === 480 && ch.height === 720){
+            ch.centerY = 40;
+            for(let j=0;j<ch.numChildren;j++){
+              const sub = ch.getChildAt(j);
+              if(sub && typeof sub.top === 'number' && sub.top < -80){
+                sub.top = -40;
+              }
+            }
+          }
+        }
+      } catch(_){}
+    }, 130);
+    return res;
+  };
+
+  // CRITICAL FIX: Ignore non-modal toasts like "Not Enough Coins" (mouseThrough=true, height<=260)
+  // and maskLayer so the player can ALWAYS walk freely off locked plots when out of coins!
+  function hasModalDialog(){
+    const mgr = Laya.Dialog && Laya.Dialog.manager;
+    if(!mgr || !mgr.numChildren) return false;
+    for(let i=0;i<mgr.numChildren;i++){
+      const ch = mgr.getChildAt(i);
+      if(!ch || !ch.visible || ch === mgr.maskLayer) continue;
+      if(ch instanceof Laya.Dialog && !ch.mouseThrough && ch.height > 260){
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function closeActiveModalCleanly(){
+    try {
+      if(Vn && Vn.Instance && Vn.Instance.visible){ Vn.Instance.close(); return; }
+      if(Bn && Bn.Instance && Bn.Instance.visible){ Bn.Instance.close(); return; }
+      if(Fn && Fn.Instance && Fn.Instance.visible){ Fn.Instance.close(); return; }
+      if(Laya.Dialog && Laya.Dialog.manager){
+        const mgr = Laya.Dialog.manager;
+        for(let i=mgr.numChildren-1;i>=0;i--){
+          const ch = mgr.getChildAt(i);
+          if(ch && ch instanceof Laya.Dialog && !ch.mouseThrough && ch.height > 260){
+            ch.close();
+          }
+        }
+      }
+      if(Ue && Ue.Instance) Ue.Instance.resumeAnimation();
+      if(Dn && Dn.Instance) Dn.Instance.banMove = false;
+      if(Ee && Ee.Instance) Ee.Instance.showUI();
+      if(hn && hn.Instance) hn.Instance.switchCameraState(0);
+    } catch(_){}
+  }
+
+  // --------------------------------------------------------------------------
+  // 4B. REALISTIC CAMERA SYSTEM
+  // --------------------------------------------------------------------------
+  const CAM_PRESETS = [
+    {
+      name: 'Low Head-Level 3rd-Person',
+      mode: 'low3p',
+      dist: 1.18, minDist: 0.42, maxDist: 8.5,
+      pitch: -8.5, minPitch: -48, maxPitch: 24,
+      yaw: 180, fov: 58,
+      targetY: 0.255, shoulder: 0.065, near: 0.035
+    },
+    {
+      name: 'First-Person View',
+      mode: 'fp',
+      dist: 0.0, minDist: 0.0, maxDist: 0.0,
+      pitch: -4.0, minPitch: -58, maxPitch: 48,
+      yaw: 180, fov: 68,
+      targetY: 0.245, shoulder: 0.0, near: 0.025
+    },
+    {
+      name: 'Scenic 3rd-Person',
+      mode: 'scenic',
+      dist: 3.15, minDist: 0.55, maxDist: 10.5,
+      pitch: -23, minPitch: -62, maxPitch: 12,
+      yaw: 180, fov: 52,
+      targetY: 0.26, shoulder: 0.0, near: 0.05
+    },
+    {
+      name: 'High Farm Overview',
+      mode: 'overview',
+      dist: 7.20, minDist: 1.5, maxDist: 16.0,
+      pitch: -46, minPitch: -70, maxPitch: -10,
+      yaw: 180, fov: 50,
+      targetY: 0.24, shoulder: 0.0, near: 0.08
+    }
+  ];
+
+  const camCfg = {
+    preset: 0,
+    yaw: 180, targetYaw: 180,
+    pitch: -8.5, targetPitch: -8.5,
+    dist: 1.18, targetDist: 1.18,
+    fov: 58, targetFov: 58,
+    targetY: 0.255, curTargetY: 0.255,
+    shoulder: 0.065, curShoulder: 0.065,
+    customActive: true,
+    orbiting: false,
+    leftDragCandidate: false,
+    leftDragStartX: 0, leftDragStartY: 0,
+    pointerLocked: false,
+    lastMouseX: 0, lastMouseY: 0,
+    lagX: 0, lagZ: 0,
+    prevCharX: null, prevCharZ: null,
+    bobPhase: 0, bobAmp: 0,
+    playerHidden: false
+  };
+
+  let activeScene3D = null;
+  let activeMainLight = null;
+  let activeFillLight = null;
+  let activeRimLight = null;
+  let activeWaterNode = null;
+  let activeWaterMat = null;
+  let activeCharNode = null;
+  let ultraMode = true;
+  let perfTime = 0;
+
+  function applyQualitySettings(){
+    if(!activeMainLight) return;
+    try {
+      if(ultraMode){
+        activeMainLight.shadowMode = Laya.ShadowMode.SoftHigh;
+        activeMainLight.shadowResolution = 4096;
+        activeMainLight.shadowDistance = 44;
+        activeMainLight.shadowStrength = 0.62;
+        activeMainLight.shadowDepthBias = 1.1;
+        activeMainLight.shadowNormalBias = 1.1;
+        if(Laya.ShadowCascadesMode){
+          activeMainLight.shadowCascadesMode = Laya.ShadowCascadesMode.FourCascades || Laya.ShadowCascadesMode.TwoCascades;
+        }
+      } else {
+        activeMainLight.shadowMode = Laya.ShadowMode.SoftLow;
+        activeMainLight.shadowResolution = 2048;
+        activeMainLight.shadowDistance = 30;
+        activeMainLight.shadowStrength = 0.52;
+        if(Laya.ShadowCascadesMode){
+          activeMainLight.shadowCascadesMode = Laya.ShadowCascadesMode.TwoCascades;
+        }
+      }
+      LivingWorld.setUltraMode(ultraMode);
+      PFArt.quality(ultraMode);
+    } catch(_){}
+    const btn = document.getElementById('btnUltra');
+    if(btn){
+      btn.textContent = ultraMode ? 'Ultra' : 'High';
+      btn.classList.toggle('ultra-on', ultraMode);
+    }
+  }
+
+  function setPlayerModelHidden(hide){
+    if(camCfg.playerHidden === hide) return;
+    camCfg.playerHidden = hide;
+    if(!activeCharNode) return;
+    try {
+      const modelRoot = activeCharNode.getChildByName('model');
+      if(!modelRoot) return;
+      const body = modelRoot.getChildByName('zj0001');
+      if(!body) return;
+      const toggleRenderers = (node) => {
+        if(!node) return;
+        if(node.skinnedMeshRenderer) node.skinnedMeshRenderer.enable = !hide;
+        if(node.meshRenderer) node.meshRenderer.enable = !hide;
+        for(let i=0;i<node.numChildren;i++) toggleRenderers(node.getChildAt(i));
+      };
+      toggleRenderers(body);
+    } catch(_){}
+  }
+
+  function isMotorcycleActive(){
+    if(!activeCharNode) return false;
+    try {
+      const m = activeCharNode.getChildByName('model');
+      const bike = m && m.getChildByName('dj_motuoche');
+      return !!(bike && bike.active);
+    } catch(_){ return false; }
+  }
+
+  function applyCameraImmediate(){
+    const c = hn.Instance && hn.Instance.mainCamera;
+    if(!c || !c.transform) return;
+    const p = CAM_PRESETS[camCfg.preset];
+    const isFP = (p.mode === 'fp');
+    const yawRad = camCfg.yaw * Math.PI / 180;
+    const pitchRad = camCfg.pitch * Math.PI / 180;
+    const sinY = Math.sin(yawRad), cosY = Math.cos(yawRad);
+
+    const breathY = Math.sin(perfTime * 1.9) * (isFP ? 0.003 : 0.002);
+    const walkBobY = Math.sin(camCfg.bobPhase * 2) * 0.010 * camCfg.bobAmp;
+    const walkBobSide = Math.cos(camCfg.bobPhase) * 0.0055 * camCfg.bobAmp;
+    const walkRoll = isFP ? (Math.cos(camCfg.bobPhase) * 0.42 * camCfg.bobAmp) : 0;
+
+    if(isFP){
+      const eyeH = (isMotorcycleActive() ? 0.305 : 0.245) + breathY + walkBobY;
+      const fwdPush = 0.042;
+      const lx = -fwdPush * sinY + walkBobSide * cosY;
+      const lz = -fwdPush * cosY - walkBobSide * sinY;
+      c.transform.localPosition = new Laya.Vector3(lx, eyeH, lz);
+      c.transform.localRotationEuler = new Laya.Vector3(camCfg.pitch, camCfg.yaw, walkRoll);
+    } else {
+      const cosP = Math.cos(pitchRad), sinP = Math.sin(pitchRad);
+      const hDist = camCfg.dist * cosP;
+      const rawY = camCfg.curTargetY - camCfg.dist * sinP + breathY + walkBobY * 0.55;
+      const yPos = Math.max(0.085, rawY);
+      const lx = camCfg.lagX + hDist * sinY + (camCfg.curShoulder + walkBobSide * 0.5) * cosY;
+      const lz = camCfg.lagZ + hDist * cosY - (camCfg.curShoulder + walkBobSide * 0.5) * sinY;
+      c.transform.localPosition = new Laya.Vector3(lx, yPos, lz);
+      c.transform.localRotationEuler = new Laya.Vector3(camCfg.pitch, camCfg.yaw, 0);
+    }
+    c.fieldOfView = camCfg.fov;
+    c.nearPlane = p.near;
+    c.farPlane = 380;
+  }
+
+  function selectCamPreset(idx, keepYaw){
+    camCfg.preset = idx;
+    const p = CAM_PRESETS[idx];
+    camCfg.targetDist = p.dist;
+    camCfg.targetPitch = p.pitch;
+    if(!keepYaw) camCfg.targetYaw = p.yaw;
+    camCfg.targetFov = p.fov;
+    camCfg.targetY = p.targetY;
+    camCfg.shoulder = p.shoulder;
+    camCfg.customActive = true;
+
+    const isFP = (p.mode === 'fp');
+    setPlayerModelHidden(isFP);
+    const ret = document.getElementById('fpReticle');
+    if(ret) ret.classList.toggle('show', isFP);
+
+    ['btnCam0','btnCam1','btnCam2','btnCam3'].forEach((id,i)=>{
+      const el = document.getElementById(id);
+      if(el) el.classList.toggle('act', i===idx);
+    });
+    showToast('Camera: ' + p.name);
+  }
+
+  function togglePointerLock(){
+    const canvas = document.querySelector('canvas');
+    if(!canvas) return;
+    if(document.pointerLockElement){
+      document.exitPointerLock && document.exitPointerLock();
+    } else if(canvas.requestPointerLock){
+      canvas.requestPointerLock();
+    }
+  }
+  document.addEventListener('pointerlockchange', function(){
+    camCfg.pointerLocked = !!document.pointerLockElement;
+    const btn = document.getElementById('btnLock');
+    if(btn){
+      btn.classList.toggle('lock-on', camCfg.pointerLocked);
+      btn.textContent = camCfg.pointerLocked ? '🎯 Looking (Esc)' : '🎯 Mouse-Look';
+    }
+    if(camCfg.pointerLocked) showToast('Mouse-Look Active — Move mouse to look, Esc to unlock');
+  });
+
+  // --------------------------------------------------------------------------
+  // 4C. ATMOSPHERE, 3-POINT CINEMA LIGHTING & LIVE DAY-NIGHT CYCLE
+  // --------------------------------------------------------------------------
+  const ATMOS = [
+    {
+      label: '☀️ Sunny',
+      ambient: [0.45, 0.51, 0.58],
+      sun: [1.0, 0.94, 0.82], sunInt: 1.10,
+      fill: [0.56, 0.80, 1.0], fillInt: 0.16,
+      rim: [1.0, 0.90, 0.70], rimInt: 0.12,
+      fog: [0.76, 0.90, 0.97], fogStart: 30, fogRange: 190,
+      clear: [0.42, 0.76, 0.99, 1],
+      skyTint: [0.28, 0.60, 0.98, 1], groundTint: [0.54, 0.78, 0.92, 1], skyExp: 1.48,
+      cloudTop: [1.0, 1.0, 1.0, 1], cloudBot: [0.70, 0.79, 0.90, 1],
+      fireflyAlpha: 0.44, fireflyCol: [1.0, 0.96, 0.72],
+      skyTop: [0.13, 0.40, 0.80], skyMid: [0.40, 0.70, 0.95], skyHor: [0.80, 0.92, 0.98], seaDeep: [0.03, 0.31, 0.52], seaShallow: [0.24, 0.74, 0.75], day: 1.0,
+      beamAlpha: 0.08, windowGlow: [0.75, 0.82, 0.88, 1.0]
+    },
+    {
+      label: '🌇 Golden Hr',
+      ambient: [0.55, 0.47, 0.46],
+      sun: [1.0, 0.79, 0.52], sunInt: 1.18,
+      fill: [0.52, 0.65, 0.94], fillInt: 0.16,
+      rim: [1.0, 0.68, 0.36], rimInt: 0.18,
+      fog: [1.0, 0.86, 0.68], fogStart: 26, fogRange: 170,
+      clear: [0.92, 0.70, 0.52, 1],
+      skyTint: [0.74, 0.55, 0.46, 1], groundTint: [0.72, 0.58, 0.48, 1], skyExp: 1.35,
+      cloudTop: [1.0, 0.93, 0.80, 1], cloudBot: [0.80, 0.63, 0.61, 1],
+      fireflyAlpha: 0.74, fireflyCol: [1.0, 0.86, 0.42],
+      skyTop: [0.27, 0.46, 0.74], skyMid: [0.90, 0.75, 0.62], skyHor: [1.0, 0.88, 0.68], seaDeep: [0.07, 0.28, 0.43], seaShallow: [0.38, 0.69, 0.64], day: 0.9,
+      beamAlpha: 0.22, windowGlow: [1.0, 0.86, 0.48, 1.0]
+    },
+    {
+      label: '🌅 Sunset',
+      ambient: [0.49, 0.39, 0.48],
+      sun: [1.0, 0.57, 0.35], sunInt: 1.08,
+      fill: [0.44, 0.46, 0.86], fillInt: 0.18,
+      rim: [1.0, 0.45, 0.32], rimInt: 0.20,
+      fog: [1.0, 0.70, 0.50], fogStart: 22, fogRange: 160,
+      clear: [0.82, 0.46, 0.42, 1],
+      skyTint: [0.82, 0.42, 0.38, 1], groundTint: [0.56, 0.34, 0.40, 1], skyExp: 1.18,
+      cloudTop: [1.0, 0.74, 0.60, 1], cloudBot: [0.58, 0.38, 0.52, 1],
+      fireflyAlpha: 0.94, fireflyCol: [1.0, 0.88, 0.35],
+      skyTop: [0.27, 0.25, 0.53], skyMid: [0.85, 0.46, 0.49], skyHor: [1.0, 0.71, 0.48], seaDeep: [0.12, 0.17, 0.35], seaShallow: [0.50, 0.46, 0.52], day: 0.7,
+      beamAlpha: 0.34, windowGlow: [1.0, 0.78, 0.32, 1.0]
+    },
+    {
+      label: '✨ Twilight',
+      ambient: [0.31, 0.37, 0.56],
+      sun: [0.52, 0.64, 0.96], sunInt: 0.62,
+      fill: [0.30, 0.44, 0.78], fillInt: 0.18,
+      rim: [0.46, 0.64, 1.0], rimInt: 0.16,
+      fog: [0.28, 0.35, 0.55], fogStart: 20, fogRange: 150,
+      clear: [0.14, 0.20, 0.38, 1],
+      skyTint: [0.16, 0.24, 0.52, 1], groundTint: [0.18, 0.22, 0.36, 1], skyExp: 0.84,
+      cloudTop: [0.36, 0.43, 0.61, 1], cloudBot: [0.16, 0.20, 0.36, 1],
+      fireflyAlpha: 1.0, fireflyCol: [0.78, 1.0, 0.40],
+      skyTop: [0.04, 0.07, 0.20], skyMid: [0.12, 0.20, 0.42], skyHor: [0.30, 0.37, 0.57], seaDeep: [0.02, 0.09, 0.21], seaShallow: [0.12, 0.31, 0.43], day: 0.3,
+      beamAlpha: 0.46, windowGlow: [1.0, 0.84, 0.38, 1.0]
+    }
+  ];
+
+  let atmoIdx = 0;
+  let dayNightCycle = false;
+  let cyclePhase = 0;
+  let currentFireflyAlpha = 0.44;
+
+  function applyAtmosphereBlended(phase){
+    const n = ATMOS.length;
+    const p = ((phase % n) + n) % n;
+    const i0 = Math.floor(p), i1 = (i0 + 1) % n, f = p - i0;
+    const a = ATMOS[i0], b = ATMOS[i1];
+
+    const amb = lerpArr(a.ambient, b.ambient, f);
+    const sun = lerpArr(a.sun, b.sun, f);
+    const sunInt = lerp(a.sunInt, b.sunInt, f);
+    const fill = lerpArr(a.fill, b.fill, f);
+    const fillInt = lerp(a.fillInt, b.fillInt, f);
+    const rim = lerpArr(a.rim, b.rim, f);
+    const rimInt = lerp(a.rimInt, b.rimInt, f);
+    const fog = lerpArr(a.fog, b.fog, f);
+    const fogStart = lerp(a.fogStart, b.fogStart, f);
+    const fogRange = lerp(a.fogRange, b.fogRange, f);
+    const clr = lerpArr(a.clear, b.clear, f);
+    const skyT = lerpArr(a.skyTint, b.skyTint, f);
+    const gndT = lerpArr(a.groundTint, b.groundTint, f);
+    const skyExp = lerp(a.skyExp, b.skyExp, f);
+    const cloudTop = lerpArr(a.cloudTop, b.cloudTop, f);
+    const cloudBot = lerpArr(a.cloudBot, b.cloudBot, f);
+    currentFireflyAlpha = lerp(a.fireflyAlpha, b.fireflyAlpha, f);
+    const fireflyCol = lerpArr(a.fireflyCol, b.fireflyCol, f);
+    const beamAlpha = lerp(a.beamAlpha, b.beamAlpha, f);
+    const winGlow = lerpArr(a.windowGlow, b.windowGlow, f);
+
+    if(!activeScene3D) return;
+    try {
+      activeScene3D.ambientColor = new Laya.Vector3(amb[0], amb[1], amb[2]);
+      activeScene3D.enableFog = true;
+      activeScene3D.fogStart = fogStart;
+      activeScene3D.fogRange = fogRange;
+      activeScene3D.fogColor = new Laya.Vector3(fog[0], fog[1], fog[2]);
+      if(activeMainLight){
+        activeMainLight.color = new Laya.Vector3(sun[0], sun[1], sun[2]);
+        activeMainLight.intensity = sunInt;
+      }
+      if(activeFillLight){
+        activeFillLight.color = new Laya.Vector3(fill[0], fill[1], fill[2]);
+        activeFillLight.intensity = fillInt;
+      }
+      if(activeRimLight){
+        activeRimLight.color = new Laya.Vector3(rim[0], rim[1], rim[2]);
+        activeRimLight.intensity = rimInt;
+      }
+      const cam = hn.Instance && hn.Instance.mainCamera;
+      if(cam) cam.clearColor = new Laya.Vector4(clr[0], clr[1], clr[2], clr[3]);
+      const skyMat = activeScene3D.skyRenderer && activeScene3D.skyRenderer.material;
+      if(skyMat){
+        skyMat.skyTint = new Laya.Vector4(skyT[0], skyT[1], skyT[2], skyT[3]);
+        skyMat.groundTint = new Laya.Vector4(gndT[0], gndT[1], gndT[2], gndT[3]);
+        skyMat.exposure = skyExp;
+      }
+      const sky = {}; for(const k of ['skyTop','skyMid','skyHor','seaDeep','seaShallow']) sky[k] = lerpArr(a[k], b[k], f);
+      PFArt.atmosphere(Object.assign(sky, { sun, cloudTop, cloudBot, day: lerp(a.day, b.day, f) }));
+      LivingWorld.updateAtmosphereVisuals(cloudTop, cloudBot, fireflyCol, currentFireflyAlpha, beamAlpha, winGlow);
+    } catch(_){}
+  }
+
+  function applyAtmosphere(idx){
+    atmoIdx = ((idx % ATMOS.length) + ATMOS.length) % ATMOS.length;
+    cyclePhase = atmoIdx;
+    const btn = document.getElementById('btnAtmo');
+    if(btn) btn.textContent = ATMOS[atmoIdx].label;
+    applyAtmosphereBlended(atmoIdx);
+  }
+
+  // --------------------------------------------------------------------------
+  // 4D. ENHANCED LIVING ARCHIPELAGO & ULTRA MAP ECOSYSTEM
+  //     (Surrounding Islands, Mountains, Lighthouse, Spinning Windmills,
+  //      Cruising Sailboats, Jumping Fish, Petals, Volumetric Clouds,
+  //      Flocking Birds, Butterflies, Fireflies & Full-Map Foliage Sway)
+  // --------------------------------------------------------------------------
+  const LivingWorld = {
+    root: null, ultraGroup: null,
+    clouds: [], cloudTopMat: null, cloudBotMat: null,
+    birds: [], butterflies: [], motes: [], moteMat: null,
+    petals: [], glints: [], glintMat: null,
+    windmills: [], boats: [], fish: [],
+    lighthouseBeam: null, beamMat: null, windowMat: null,
+    swayNodes: [], lastSwayScan: -10, built: false,
+
+    makeBP(r, g, b, shininess){
+      const m = new Laya.BlinnPhongMaterial();
+      m.albedoColor = new Laya.Vector4(r, g, b, 1.0);
+      m.shininess = shininess || 0.08;
+      return m;
+    },
+
+    build(scene3D){
+      if(this.built || !scene3D) return;
+      this.built = true;
+      try {
+        const root = new Laya.Sprite3D('LivingWorldRoot');
+        scene3D.addChild(root);
+        this.root = root;
+
+        const ultraGroup = new Laya.Sprite3D('UltraMapEnhancements');
+        root.addChild(ultraGroup);
+        this.ultraGroup = ultraGroup;
+
+        // Shared reusable meshes
+        const sphereLow = Laya.PrimitiveMesh.createSphere(0.5, 10, 10);
+        const sphereMed = Laya.PrimitiveMesh.createSphere(0.5, 14, 12);
+        const boxUnit = Laya.PrimitiveMesh.createBox(1, 1, 1);
+        const cylUnit = Laya.PrimitiveMesh.createCylinder(0.5, 1, 12);
+        const coneUnit = Laya.PrimitiveMesh.createCone(0.5, 1, 10);
+        const quadUnit = Laya.PrimitiveMesh.createQuad(1, 1);
+
+        const winMat = new Laya.UnlitMaterial();
+        winMat.albedoColor = new Laya.Vector4(0.75, 0.82, 0.88, 1.0);
+        this.windowMat = winMat;
+
+        const foamMat = new Laya.UnlitMaterial();
+        foamMat.renderMode = Laya.UnlitMaterial.RENDERMODE_TRANSPARENT;
+        foamMat.albedoColor = new Laya.Vector4(0.90, 0.97, 1.0, 0.38);
+        foamMat.cull = Laya.RenderState.CULL_NONE;
+
+        // Playable map center is roughly (-2.5, -0.5) spanning X:[-13..8], Z:[-9..8]
+        const MAP_CX = -2.5, MAP_CZ = -0.5;
+
+        const addMesh = (parent, mesh, mat, px, py, pz, sx, sy, sz, rx, ry, rz, shadow) => {
+          const sp = new Laya.MeshSprite3D(mesh);
+          sp.meshRenderer.material = mat;
+          sp.meshRenderer.castShadow = !!shadow;
+          sp.meshRenderer.receiveShadow = !!shadow;
+          sp.transform.localPosition = new Laya.Vector3(px, py, pz);
+          sp.transform.localScale = new Laya.Vector3(sx, sy, sz);
+          if(rx || ry || rz) sp.transform.localRotationEuler = new Laya.Vector3(rx||0, ry||0, rz||0);
+          parent.addChild(sp);
+          return sp;
+        };
+
+        // 1-2) Sky, ocean, scenic islands, mountain ranges and clouds (see art.js)
+        PFArt.begin(scene3D, ultraGroup, root, this);
+
+        // 3) 5 Animated Wooden Sailboats gently cruising around the ocean!
+        for(let i=0;i<5;i++){
+          const bt = new Laya.Sprite3D('Sailboat_' + i);
+          PFArt.boat(bt, i);
+          ultraGroup.addChild(bt);
+          this.boats.push({
+            node: bt,
+            rx: 15.2 + (i % 3) * 2.1,
+            rz: 13.8 + ((i + 1) % 3) * 2.2,
+            ang: (i / 5) * Math.PI * 2,
+            spd: (0.042 + (i % 3) * 0.011) * (i % 2 === 0 ? 1 : -1),
+            ph: Math.random() * 6.28
+          });
+        }
+
+        // 4) 6 Jumping Ocean Fish + Rippling Water Rings!
+        const fishMat = this.makeBP(0.95, 0.55, 0.22, 0.35);
+        const fishMat2 = this.makeBP(0.32, 0.78, 0.96, 0.35);
+        for(let i=0;i<6;i++){
+          const fg = new Laya.Sprite3D('JumpFish_' + i);
+          addMesh(fg, sphereLow, i%2===0 ? fishMat : fishMat2, 0, 0, 0, 0.08, 0.10, 0.24, 0,0,0, false);
+          addMesh(fg, coneUnit, i%2===0 ? fishMat : fishMat2, 0, 0, -0.15, 0.09, 0.12, 0.08, 90,0,0, false);
+          const ring = new Laya.MeshSprite3D(cylUnit);
+          ring.meshRenderer.material = foamMat;
+          ring.meshRenderer.castShadow = false;
+          ultraGroup.addChild(fg);
+          ultraGroup.addChild(ring);
+          const a = (i / 6) * Math.PI * 2 + 0.4;
+          const r = 13.8 + Math.random() * 4.5;
+          this.fish.push({
+            node: fg, ring,
+            x: MAP_CX + Math.cos(a) * r,
+            z: MAP_CZ + Math.sin(a) * r,
+            cycle: 4.5 + Math.random() * 4.5,
+            timer: Math.random() * 6.0,
+            dir: Math.random() * Math.PI * 2
+          });
+        }
+
+        // 6) 18 Soaring & Flapping Sky Birds (in varied flocks)
+        for(let i=0;i<18;i++){
+          const bg = new Laya.Sprite3D('Bird_' + i);
+          const wL = new Laya.Sprite3D('WingL'), wR = new Laya.Sprite3D('WingR');
+          PFArt.bird(bg, wL, wR, i);
+          bg.addChild(wL); bg.addChild(wR);
+          root.addChild(bg);
+          this.birds.push({
+            node: bg, wL, wR,
+            orbitR: 3.5 + Math.random()*13.5,
+            orbitSpeed: (0.12 + Math.random()*0.14) * (i % 2 === 0 ? 1 : -1),
+            angle: Math.random()*Math.PI*2,
+            height: 2.2 + Math.random()*4.6,
+            flapSpeed: 7.5 + Math.random()*3.5,
+            flapPh: Math.random()*6.28
+          });
+        }
+
+        // 7) 28 Fluttering Meadow Butterflies across the farm
+        const bfPalette = [[1.0,0.62,0.14,0.96],[0.32,0.78,1.0,0.96],[1.0,0.92,0.26,0.96],[1.0,0.96,0.92,0.96],[1.0,0.48,0.72,0.96]];
+        const bfMats = bfPalette.map(col => {
+          const m = new Laya.UnlitMaterial();
+          m.albedoColor = new Laya.Vector4(col[0], col[1], col[2], col[3]);
+          m.cull = Laya.RenderState.CULL_NONE;
+          return m;
+        });
+        for(let i=0;i<28;i++){
+          const bf = new Laya.Sprite3D('Butterfly_' + i);
+          const mat = bfMats[i % bfMats.length];
+          const wL = new Laya.Sprite3D('BL'), wR = new Laya.Sprite3D('BR');
+          addMesh(wL, quadUnit, mat, -0.018, 0, 0, 0.036, 0.030, 1, 90,0,0, false);
+          addMesh(wR, quadUnit, mat, 0.018, 0, 0, 0.036, 0.030, 1, 90,0,0, false);
+          bf.addChild(wL); bf.addChild(wR);
+          root.addChild(bf);
+          this.butterflies.push({
+            node: bf, wL, wR,
+            offX: (Math.random()-0.5)*13.0, offZ: (Math.random()-0.5)*13.0,
+            baseY: 0.15 + Math.random()*0.52, ph: Math.random()*6.28,
+            spd: 0.72 + Math.random()*0.78, rad: 0.45 + Math.random()*1.25
+          });
+        }
+
+        // 8) 36 Drifting Blossom Petals & Meadow Leaves tumbling in the breeze!
+        const petalColors = [[1.0, 0.76, 0.86, 0.88], [1.0, 0.94, 0.72, 0.85], [0.56, 0.88, 0.44, 0.86]];
+        const petalMats = petalColors.map(c => {
+          const m = new Laya.UnlitMaterial();
+          m.renderMode = Laya.UnlitMaterial.RENDERMODE_TRANSPARENT;
+          m.albedoColor = new Laya.Vector4(c[0], c[1], c[2], c[3]);
+          m.cull = Laya.RenderState.CULL_NONE;
+          return m;
+        });
+        for(let i=0;i<36;i++){
+          const pt = new Laya.MeshSprite3D(quadUnit);
+          pt.meshRenderer.material = petalMats[i % petalMats.length];
+          pt.meshRenderer.castShadow = false;
+          pt.transform.localScale = new Laya.Vector3(0.026, 0.018, 1);
+          ultraGroup.addChild(pt);
+          this.petals.push({
+            node: pt,
+            ox: (Math.random()-0.5)*12.0,
+            oz: (Math.random()-0.5)*12.0,
+            y: 0.2 + Math.random()*2.2,
+            vy: 0.14 + Math.random()*0.16,
+            vx: 0.26 + Math.random()*0.25,
+            ph: Math.random()*6.28
+          });
+        }
+
+        // 9) 80 Sun-Pollen Motes / Glowing Twilight Fireflies
+        const mMat = new Laya.UnlitMaterial();
+        mMat.renderMode = Laya.UnlitMaterial.RENDERMODE_TRANSPARENT;
+        mMat.albedoColor = new Laya.Vector4(1.0, 0.96, 0.72, 0.45);
+        this.moteMat = mMat;
+        for(let i=0;i<80;i++){
+          const dot = new Laya.MeshSprite3D(sphereLow);
+          dot.meshRenderer.material = mMat;
+          dot.meshRenderer.castShadow = false; dot.meshRenderer.receiveShadow = false;
+          const sc = 0.010 + Math.random()*0.015;
+          dot.transform.localScale = new Laya.Vector3(sc, sc, sc);
+          root.addChild(dot);
+          this.motes.push({
+            node: dot, ox: (Math.random()-0.5)*16.0, oz: (Math.random()-0.5)*16.0,
+            oy: 0.08 + Math.random()*1.25, ph: Math.random()*6.28, vx: 0.18 + Math.random()*0.22, baseSc: sc
+          });
+        }
+
+        this.scanFoliage(scene3D);
+      } catch(e){ console.warn('LivingWorld init note:', e); }
+    },
+
+    setUltraMode(on){
+      void on; // scenery stays on in both modes; PFArt.quality() scales the heavy parts
+    },
+
+    updateAtmosphereVisuals(cloudTop, cloudBot, fireflyCol, fireflyAlpha, beamAlpha, winGlow){
+      try {
+        if(this.cloudTopMat) this.cloudTopMat.albedoColor = new Laya.Vector4(cloudTop[0], cloudTop[1], cloudTop[2], cloudTop[3]);
+        if(this.cloudBotMat) this.cloudBotMat.albedoColor = new Laya.Vector4(cloudBot[0], cloudBot[1], cloudBot[2], cloudBot[3]);
+        if(this.moteMat) this.moteMat.albedoColor = new Laya.Vector4(fireflyCol[0], fireflyCol[1], fireflyCol[2], fireflyAlpha);
+        if(this.glintMat) this.glintMat.albedoColor = new Laya.Vector4(Math.min(1, fireflyCol[0]*0.5+0.5), Math.min(1, fireflyCol[1]*0.5+0.5), Math.min(1, fireflyCol[2]*0.4+0.55), 0.50);
+        if(this.beamMat) this.beamMat.albedoColor = new Laya.Vector4(1.0, 0.94, 0.62, beamAlpha);
+        if(this.windowMat) this.windowMat.albedoColor = new Laya.Vector4(winGlow[0], winGlow[1], winGlow[2], winGlow[3]);
+      } catch(_){}
+    },
+
+    scanFoliage(scene3D){
+      if(!scene3D) return;
+      const found = [], seen = new Set();
+      const swayNames = ['cj_shu','cj_cao','cj_caoduo','cj_caodui','cj_hua1','cj_xiaohua','treeModel','m2','m3','m4'];
+      const walk = (node, depth) => {
+        if(!node || depth > 7) return;
+        const nm = node.name || '';
+        if(nm === 'LivingWorldRoot' || nm === 'Character' || nm === 'Animals') return;
+        if(node.activeInHierarchy && swayNames.some(k => nm.indexOf(k) === 0)){
+          if(!seen.has(node)){
+            seen.add(node);
+            const e = node.transform.localRotationEuler;
+            found.push({
+              node, bx: e.x, by: e.y, bz: e.z,
+              ph: (node.transform.position.x * 1.7 + node.transform.position.z * 2.3) % 6.28,
+              amp: (nm.indexOf('cao')!==-1 || nm.indexOf('hua')!==-1) ? 4.4 : 1.85
+            });
+          }
+        }
+        for(let i=0;i<node.numChildren;i++) walk(node.getChildAt(i), depth+1);
+      };
+      try { walk(scene3D, 0); } catch(_){}
+      this.swayNodes = found;
+    },
+
+    update(dt, t){
+      if(!this.built) return;
+      const cx = (activeCharNode && activeCharNode.transform) ? activeCharNode.transform.position.x : -2.5;
+      const cz = (activeCharNode && activeCharNode.transform) ? activeCharNode.transform.position.z : -0.5;
+      const MAP_CX = -2.5, MAP_CZ = -0.5;
+      const wy = (activeWaterNode && activeWaterNode.transform) ? activeWaterNode.transform.localPositionY : -0.13;
+
+      // 1) Spin windmills & rotate lighthouse beacon
+      for(let i=0;i<this.windmills.length;i++){
+        const w = this.windmills[i];
+        w.ang = (w.ang + w.speed * dt) % 360;
+        w.hub.transform.localRotationEuler = new Laya.Vector3(0, 0, w.ang);
+      }
+      if(this.lighthouseBeam){
+        this.lighthouseBeam.transform.localRotationEuler = new Laya.Vector3(0, (t * 28) % 360, 0);
+      }
+
+      // 2) Cruise wooden sailboats smoothly around the ocean
+      for(let i=0;i<this.boats.length;i++){
+        const b = this.boats[i];
+        b.ang += b.spd * dt;
+        const bx = MAP_CX + Math.cos(b.ang) * b.rx;
+        const bz = MAP_CZ + Math.sin(b.ang) * b.rz;
+        const dx = -Math.sin(b.ang) * b.rx * b.spd;
+        const dz = Math.cos(b.ang) * b.rz * b.spd;
+        const yawDeg = Math.atan2(dx, dz) * 180 / Math.PI;
+        const bobY = wy + 0.01 + Math.sin(t * 2.1 + b.ph) * 0.028;
+        const roll = Math.sin(t * 1.7 + b.ph) * 5.2;
+        const pitch = Math.cos(t * 1.4 + b.ph) * 3.0;
+        b.node.transform.position = new Laya.Vector3(bx, bobY, bz);
+        b.node.transform.localRotationEuler = new Laya.Vector3(pitch, yawDeg, roll);
+      }
+
+      // 3) Jumping ocean fish + expanding splash rings
+      for(let i=0;i<this.fish.length;i++){
+        const fi = this.fish[i];
+        fi.timer += dt;
+        if(fi.timer > fi.cycle) fi.timer -= fi.cycle;
+        if(fi.timer < 0.85){
+          const u = fi.timer / 0.85; // 0..1 leap arc
+          const arcY = wy - 0.08 + Math.sin(u * Math.PI) * 0.68;
+          const fwd = (u - 0.5) * 0.95;
+          const fx = fi.x + Math.sin(fi.dir) * fwd;
+          const fz = fi.z + Math.cos(fi.dir) * fwd;
+          fi.node.active = true;
+          fi.node.transform.position = new Laya.Vector3(fx, arcY, fz);
+          fi.node.transform.localRotationEuler = new Laya.Vector3((u - 0.5) * 110, fi.dir * 180 / Math.PI, 0);
+          fi.ring.active = true;
+          const rs = 0.25 + u * 1.35;
+          fi.ring.transform.position = new Laya.Vector3(fi.x, wy + 0.015, fi.z);
+          fi.ring.transform.localScale = new Laya.Vector3(rs, 0.01, rs);
+        } else {
+          fi.node.active = false;
+          fi.ring.active = false;
+        }
+      }
+
+      // 4) Drift clouds
+      for(let i=0;i<this.clouds.length;i++){
+        const cl = this.clouds[i];
+        cl.x += cl.speed * dt;
+        if(cl.x - MAP_CX > 90) cl.x = MAP_CX - 90;
+        cl.node.transform.position = new Laya.Vector3(cl.x, cl.y + Math.sin(t * 0.35 + cl.bobPh) * 0.16, cl.z);
+      }
+
+      // 5) Soaring birds
+      for(let i=0;i<this.birds.length;i++){
+        const b = this.birds[i];
+        b.angle += b.orbitSpeed * dt;
+        b.node.transform.position = new Laya.Vector3(MAP_CX + Math.cos(b.angle) * b.orbitR, b.height + Math.sin(t * 0.7 + b.flapPh) * 0.35, MAP_CZ + Math.sin(b.angle) * (b.orbitR * 0.85));
+        const dirSign = b.orbitSpeed >= 0 ? 1 : -1;
+        b.node.transform.localRotationEuler = new Laya.Vector3(0, (-b.angle * 180 / Math.PI) + (dirSign > 0 ? 0 : 180), dirSign * 14);
+        const flap = Math.sin(t * b.flapSpeed + b.flapPh) * 34;
+        b.wL.transform.localRotationEuler = new Laya.Vector3(0, 0, flap);
+        b.wR.transform.localRotationEuler = new Laya.Vector3(0, 0, -flap);
+      }
+
+      // 6) Meadow butterflies
+      for(let i=0;i<this.butterflies.length;i++){
+        const bf = this.butterflies[i];
+        const a = t * bf.spd + bf.ph;
+        bf.node.transform.position = new Laya.Vector3(cx + bf.offX + Math.cos(a) * bf.rad, bf.baseY + Math.sin(t * 3.1 + bf.ph) * 0.09, cz + bf.offZ + Math.sin(a * 1.3) * bf.rad);
+        bf.node.transform.localRotationEuler = new Laya.Vector3(0, (a * 70) % 360, 0);
+        const fl = 28 + Math.sin(t * 17 + bf.ph) * 46;
+        bf.wL.transform.localRotationEuler = new Laya.Vector3(0, 0, fl);
+        bf.wR.transform.localRotationEuler = new Laya.Vector3(0, 0, -fl);
+      }
+
+      // 7) Drifting blossom petals & leaves
+      if(ultraMode){
+        for(let i=0;i<this.petals.length;i++){
+          const pt = this.petals[i];
+          pt.y -= pt.vy * dt;
+          pt.ox += pt.vx * dt;
+          if(pt.y < 0.04){
+            pt.y = 2.1 + Math.random()*0.6;
+            pt.ox = (Math.random()-0.5)*12.0;
+            pt.oz = (Math.random()-0.5)*12.0;
+          }
+          if(pt.ox > 6.5) pt.ox = -6.5;
+          pt.node.transform.position = new Laya.Vector3(cx + pt.ox + Math.sin(t*2.1 + pt.ph)*0.18, pt.y, cz + pt.oz + Math.cos(t*1.8 + pt.ph)*0.18);
+          pt.node.transform.localRotationEuler = new Laya.Vector3((t*95 + pt.ph*60)%360, (t*130)%360, (t*70)%360);
+        }
+      }
+
+      // 8) Pollen motes / pulsing twilight fireflies
+      const fireflyBoost = currentFireflyAlpha > 0.75 ? 1.55 : 1.0;
+      for(let i=0;i<this.motes.length;i++){
+        const m = this.motes[i];
+        m.ox += m.vx * dt;
+        if(m.ox > 8.2) m.ox = -8.2;
+        m.node.transform.position = new Laya.Vector3(cx + m.ox + Math.sin(t * 0.8 + m.ph) * 0.25, m.oy + Math.sin(t * 1.35 + m.ph) * 0.14, cz + m.oz + Math.cos(t * 0.7 + m.ph) * 0.25);
+        const pulse = m.baseSc * fireflyBoost * (0.72 + 0.42 * Math.sin(t * 3.2 + m.ph));
+        m.node.transform.localScale = new Laya.Vector3(pulse, pulse, pulse);
+      }
+
+      // 9) Ocean sun-glints
+      for(let i=0;i<this.glints.length;i++){
+        const g = this.glints[i];
+        const tw = Math.max(0.01, Math.pow(Math.max(0, Math.sin(t * g.spd + g.ph)), 4));
+        g.node.transform.position = new Laya.Vector3(MAP_CX + g.x, wy + 0.016, MAP_CZ + g.z);
+        const s = g.baseW * tw;
+        g.node.transform.localScale = new Laya.Vector3(s, s * 0.28, 1);
+      }
+
+      // 10) Full-map organic wind sway on trees, grass & flowers
+      if(t - this.lastSwayScan > 3.0 && activeScene3D){
+        this.lastSwayScan = t;
+        this.scanFoliage(activeScene3D);
+        forceAllChunksVisible();
+      }
+      for(let i=0;i<this.swayNodes.length;i++){
+        const sw = this.swayNodes[i];
+        if(!sw.node || sw.node.destroyed) continue;
+        const w1 = Math.sin(t * 1.65 + sw.ph) * sw.amp;
+        const w2 = Math.cos(t * 1.15 + sw.ph * 1.3) * (sw.amp * 0.55);
+        sw.node.transform.localRotationEuler = new Laya.Vector3(sw.bx + w2, sw.by, sw.bz + w1);
+      }
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // 4E. HOOK LAYA SCENE, 3-POINT LIGHTING, CAMERA & HASSLE-FREE PC INPUTS
+  // --------------------------------------------------------------------------
+  const origYeInit = Ye.prototype.init;
+  Ye.prototype.init = function(light, scene3D){
+    origYeInit.call(this, light, scene3D);
+    activeScene3D = scene3D;
+    activeMainLight = light;
+    try {
+      activeFillLight = scene3D.getChildByName('fuguang');
+      activeCharNode = scene3D.getChildByName('Character');
+      activeWaterNode = scene3D.getChildByName('water');
+      if(activeWaterNode){
+        activeWaterNode.transform.localScale = new Laya.Vector3(52, 1, 52);
+        if(activeWaterNode.meshRenderer && activeWaterNode.meshRenderer.material){
+          activeWaterMat = activeWaterNode.meshRenderer.material;
+        }
+      }
+      // Add warm 3rd horizon rim/bounce directional light for crisp 3D depth!
+      if(!activeRimLight && Laya.DirectionLight){
+        const rim = new Laya.DirectionLight();
+        rim.name = 'HorizonRimLight';
+        rim.color = new Laya.Vector3(1.0, 0.90, 0.70);
+        rim.intensity = 0.24;
+        rim.transform.localRotationEuler = new Laya.Vector3(22, -45, 0);
+        scene3D.addChild(rim);
+        activeRimLight = rim;
+      }
+    } catch(_){}
+
+    LivingWorld.build(scene3D);
+    // lower three-quarter sun: longer shadows and readable shading on characters
+    try {
+      light.transform.rotationEuler = new Laya.Vector3(-40, 148, 0);
+      const fwd = new Laya.Vector3(); light.transform.getForward(fwd);
+      PFArt.sunDir([-fwd.x, -fwd.y, -fwd.z]);
+    } catch(_){}
+    applyQualitySettings();
+    applyAtmosphere(atmoIdx);
+    forceAllChunksVisible();
+
+    document.getElementById('pcHud').hidden = false;
+    document.getElementById('pfGear').hidden = false;
+    document.getElementById('pcHelp').hidden = false;
+    setTimeout(()=>{
+      const h = document.getElementById('pcHelp');
+      if(h) h.classList.add('hidden');
+    }, 24000);
+  };
+
+  const origHnInit = hn.prototype.init;
+  hn.prototype.init = function(scene3D, cam){
+    origHnInit.call(this, scene3D, cam);
+    activeCharNode = scene3D.getChildByName('Character');
+    const c = this.mainCamera;
+    if(c){
+      c.nearPlane = 0.035;
+      c.farPlane = 380;
+      c.fieldOfView = camCfg.fov;
+      c.enableHDR = false;
+    }
+    applyCameraImmediate();
+  };
+
+  const origSwitchCam = hn.prototype.switchCameraState;
+  hn.prototype.switchCameraState = function(state, instant){
+    if(state === 0){
+      camCfg.customActive = true;
+      this.lastState = 0;
+      try {
+        Laya.Tween.clearAll(this.mainCamera);
+        Laya.Tween.clearAll(this.mainCamera.transform);
+      } catch(_){}
+      if(Ue.Instance) Ue.Instance.ZIsVertical = true;
+      setPlayerModelHidden(CAM_PRESETS[camCfg.preset].mode === 'fp');
+      if(instant) applyCameraImmediate();
+      return;
+    }
+    if(state === 3){
+      camCfg.customActive = true;
+      this.lastState = 3;
+      camCfg.targetYaw = 270;
+      if(Ue.Instance) Ue.Instance.ZIsVertical = false;
+      return;
+    }
+    camCfg.customActive = false;
+    setPlayerModelHidden(false);
+    return origSwitchCam.call(this, state, instant);
+  };
+
+  if(hn.prototype.lookGiftDog){
+    const origLookDog = hn.prototype.lookGiftDog;
+    hn.prototype.lookGiftDog = function(pos){
+      camCfg.customActive = false;
+      setPlayerModelHidden(false);
+      return origLookDog.call(this, pos);
+    };
+  }
+  if(hn.prototype.lookProp){
+    const origLookProp = hn.prototype.lookProp;
+    hn.prototype.lookProp = function(pos){
+      camCfg.customActive = false;
+      setPlayerModelHidden(false);
+      return origLookProp.call(this, pos);
+    };
+  }
+
+  // --- Hassle-Free Keyboard & Mouse Controls ---
+  const keys = Object.create(null);
+  function isDown(code, letter){
+    return !!(keys[code] || (letter && keys['k_' + letter]));
+  }
+  function anyMoveKey(){
+    return isDown('KeyW','w') || isDown('KeyS','s') || isDown('KeyA','a') || isDown('KeyD','d') ||
+           isDown('ArrowUp') || isDown('ArrowDown') || isDown('ArrowLeft') || isDown('ArrowRight');
+  }
+
+  let smoothWX = 0, smoothWZ = 0;
+  let kbMoving = false;
+  let interactHeldTimer = 0;
+
+  const origDnDown = Dn.prototype.onMouseDown;
+  Dn.prototype.onMouseDown = function(evt){
+    const ue = Ue.Instance;
+    const ne = evt && evt.nativeEvent;
+    const btn = ne ? ne.button : 0;
+
+    if(!this.initPer){
+      try { Re.Instance.init(); } catch(_){}
+      this.initPer = true;
+      if(this.guideImage) this.guideImage.visible = false;
+    }
+    if(ue && (ue.AllBodyActionMode === Di.ShakingFruitTree || ue.AllBodyActionMode === Di.CollectHoney)){
+      return origDnDown.call(this, evt);
+    }
+    if(btn === 0 && !hasModalDialog() && !camCfg.pointerLocked){
+      camCfg.leftDragCandidate = true;
+      camCfg.leftDragStartX = camCfg.lastMouseX = ne ? ne.clientX : Laya.stage.mouseX;
+      camCfg.leftDragStartY = camCfg.lastMouseY = ne ? ne.clientY : Laya.stage.mouseY;
+    }
+  };
+
+  const origDnLeave = Dn.prototype.onMouseLeave;
+  Dn.prototype.onMouseLeave = function(evt){
+    if(anyMoveKey()){
+      Laya.stage.off(Laya.Event.MOUSE_MOVE, this, this.onTouchMove);
+      Laya.stage.off(Laya.Event.MOUSE_MOVE, this, this.onTouchShakeFruitTree);
+      return;
+    }
+    return origDnLeave.call(this, evt);
+  };
+
+  function doInteractPulse(){
+    const ue = Ue.Instance, dn = Dn.Instance;
+    if(!ue || !dn) return;
+    if(ue.AllBodyActionMode === Di.CollectHoney){
+      dn.onClickScreen();
+    } else if(ue.AllBodyActionMode === Di.ShakingFruitTree){
+      if(!ue.fruitIsClear()){
+        ue.pickOneFruit();
+        ue.setShakeFruitTreeAnimationSpeed(1);
+        Laya.timer.frameOnce(20, dn, dn.pauseShake);
+      }
+    }
+  }
+
+  function setCanvasOrbitCursor(on){
+    const cv = document.querySelector('canvas');
+    if(cv) cv.classList.toggle('orbiting', !!on);
+  }
+
+  window.addEventListener('keydown', function(e){
+    const code = e.code || '';
+    const kLow = (e.key || '').toLowerCase();
+    keys[code] = true;
+    if(kLow && kLow.length === 1) keys['k_' + kLow] = true;
+
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(code)){
+      e.preventDefault();
+    }
+    if(e.repeat) return;
+
+    if(code === 'Space' || code === 'KeyF' || code === 'Enter'){
+      doInteractPulse();
+      interactHeldTimer = 0;
+    } else if(code === 'Escape'){
+      if(Dn.Instance && Dn.Instance.CloseImage && Dn.Instance.CloseImage.visible){
+        Dn.Instance.onClickClose();
+      } else if(hasModalDialog()){
+        closeActiveModalCleanly();
+      } else if(Ue && Ue.Instance && Ue.Instance.animator && Ue.Instance.animator.speed === 0){
+        // Failsafe unstick if animation was ever left paused
+        closeActiveModalCleanly();
+      }
+    } else if(code === 'Digit1') selectCamPreset(0, true);
+    else if(code === 'Digit2') selectCamPreset(1, true);
+    else if(code === 'Digit3') selectCamPreset(2, true);
+    else if(code === 'Digit4') selectCamPreset(3, true);
+    else if(code === 'KeyV') selectCamPreset(camCfg.preset === 1 ? 0 : 1, true);
+    else if(code === 'KeyL') togglePointerLock();
+    else if(code === 'KeyR') selectCamPreset(camCfg.preset, false);
+    else if(code === 'KeyU'){
+      ultraMode = !ultraMode;
+      applyQualitySettings();
+      showToast(ultraMode ? 'Graphics: Ultra' : 'Graphics: High');
+    } else if(code === 'KeyG'){
+      dayNightCycle = false;
+      const cb = document.getElementById('btnCycle');
+      if(cb) cb.classList.remove('act');
+      applyAtmosphere(atmoIdx + 1);
+      showToast('Atmosphere: ' + ATMOS[atmoIdx].label);
+    } else if(code === 'KeyT'){
+      dayNightCycle = !dayNightCycle;
+      const cb = document.getElementById('btnCycle');
+      if(cb) cb.classList.toggle('act', dayNightCycle);
+      showToast(dayNightCycle ? 'Living Day-Night Cycle: ON' : 'Living Day-Night Cycle: OFF');
+    } else if(code === 'KeyM'){
+      const on = FarmAudio.toggleMute();
+      const b = document.getElementById('btnSfx');
+      if(b){ b.textContent = on ? '🔊' : '🔇'; b.classList.toggle('act', on); }
+      showToast(on ? 'Sound & Nature Ambience: ON' : 'Audio Muted');
+    } else if(code === 'KeyH'){
+      document.getElementById('pcHud').classList.toggle('hidden');
+    }
+  }, true);
+
+  window.addEventListener('keyup', function(e){
+    const code = e.code || '';
+    const kLow = (e.key || '').toLowerCase();
+    keys[code] = false;
+    if(kLow && kLow.length === 1) keys['k_' + kLow] = false;
+  }, true);
+
+  window.addEventListener('blur', function(){
+    for(const k in keys) keys[k] = false;
+    camCfg.orbiting = false;
+    camCfg.leftDragCandidate = false;
+    setCanvasOrbitCursor(false);
+    if(Dn.Instance && Ue.Instance && kbMoving){
+      kbMoving = false;
+      Dn.Instance.stick_flag = false;
+      Ue.Instance.MoveMode = Ti.Stop;
+    }
+  });
+
+  window.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  window.addEventListener('mousedown', function(e){
+    if(e.target && e.target.closest && e.target.closest('#pcHud,#pfGear')) return;
+    if(e.button === 2 || e.button === 1){
+      camCfg.orbiting = true;
+      camCfg.customActive = true;
+      camCfg.lastMouseX = e.clientX;
+      camCfg.lastMouseY = e.clientY;
+      setCanvasOrbitCursor(true);
+    } else if(e.button === 0 && camCfg.pointerLocked){
+      doInteractPulse();
+    }
+  });
+
+  window.addEventListener('mousemove', function(e){
+    const p = CAM_PRESETS[camCfg.preset];
+    if(camCfg.pointerLocked){
+      camCfg.customActive = true;
+      camCfg.targetYaw -= (e.movementX || 0) * 0.22;
+      camCfg.targetPitch = Math.max(p.minPitch, Math.min(p.maxPitch, camCfg.targetPitch - (e.movementY || 0) * 0.18));
+      return;
+    }
+    if(camCfg.leftDragCandidate && !camCfg.orbiting){
+      if(Math.hypot(e.clientX - camCfg.leftDragStartX, e.clientY - camCfg.leftDragStartY) > 6){
+        camCfg.orbiting = true;
+        camCfg.customActive = true;
+        camCfg.lastMouseX = e.clientX;
+        camCfg.lastMouseY = e.clientY;
+        setCanvasOrbitCursor(true);
+      }
+    }
+    if(camCfg.orbiting){
+      const dx = e.clientX - camCfg.lastMouseX;
+      const dy = e.clientY - camCfg.lastMouseY;
+      camCfg.lastMouseX = e.clientX;
+      camCfg.lastMouseY = e.clientY;
+      camCfg.targetYaw -= dx * 0.30;
+      camCfg.targetPitch = Math.max(p.minPitch, Math.min(p.maxPitch, camCfg.targetPitch - dy * 0.22));
+    }
+  });
+
+  window.addEventListener('mouseup', function(e){
+    if(e.button === 2 || e.button === 1 || e.button === 0){
+      camCfg.orbiting = false;
+      camCfg.leftDragCandidate = false;
+      setCanvasOrbitCursor(false);
+    }
+  });
+
+  window.addEventListener('wheel', function(e){
+    if(hasModalDialog()) return;
+    const p = CAM_PRESETS[camCfg.preset];
+    if(p.mode === 'fp'){
+      if(e.deltaY > 20) selectCamPreset(0, true);
+      return;
+    }
+    camCfg.customActive = true;
+    const step = (e.deltaY > 0 ? 1 : -1) * Math.max(0.16, camCfg.targetDist * 0.14);
+    const nextDist = camCfg.targetDist + step;
+    if(p.mode === 'low3p' && nextDist < 0.42 && e.deltaY < -20){
+      selectCamPreset(1, true);
+      return;
+    }
+    camCfg.targetDist = Math.max(p.minDist, Math.min(p.maxDist, nextDist));
+  }, {passive: true});
+
+  function bindHudBtn(id, fn){
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('click', function(e){
+      e.stopPropagation();
+      this.blur();
+      fn.call(this, e);
+    });
+  }
+  bindHudBtn('btnCam0', ()=>selectCamPreset(0, true));
+  bindHudBtn('btnCam1', ()=>selectCamPreset(1, true));
+  bindHudBtn('btnCam2', ()=>selectCamPreset(2, true));
+  bindHudBtn('btnCam3', ()=>selectCamPreset(3, true));
+  bindHudBtn('btnLock', ()=>togglePointerLock());
+  bindHudBtn('btnCamR', ()=>selectCamPreset(camCfg.preset, false));
+  bindHudBtn('btnUltra', ()=>{
+    ultraMode = !ultraMode;
+    applyQualitySettings();
+    showToast(ultraMode ? 'Graphics: Ultra' : 'Graphics: High');
+  });
+  bindHudBtn('btnAtmo', ()=>{
+    dayNightCycle = false;
+    document.getElementById('btnCycle').classList.remove('act');
+    applyAtmosphere(atmoIdx + 1);
+    showToast('Atmosphere: ' + ATMOS[atmoIdx].label);
+  });
+  bindHudBtn('btnCycle', function(){
+    dayNightCycle = !dayNightCycle;
+    this.classList.toggle('act', dayNightCycle);
+    showToast(dayNightCycle ? 'Living Day-Night Cycle: ON' : 'Living Day-Night Cycle: OFF');
+  });
+  bindHudBtn('btnSfx', function(){
+    const on = FarmAudio.toggleMute();
+    this.textContent = on ? '🔊' : '🔇';
+    this.classList.toggle('act', on);
+  });
+  bindHudBtn('btnFull', ()=>{
+    if(!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    else document.exitFullscreen && document.exitFullscreen();
+  });
+  bindHudBtn('pfGear', ()=>document.getElementById('pcHud').classList.toggle('hidden'));
+  bindHudBtn('btnHide', ()=>{
+    document.getElementById('pcHelp').classList.toggle('hidden');
+  });
+
+  // --------------------------------------------------------------------------
+  // 4F. MAIN PER-FRAME LOOP
+  // --------------------------------------------------------------------------
+  Laya.timer.frameLoop(1, null, function(){
+    const dt = Math.min(0.05, (Laya.timer.delta || 16) / 1000);
+    perfTime += dt;
+
+    const ue = Ue.Instance;
+    const dn = Dn.Instance;
+
+    // 1) Keyboard look (Q/E) & zoom (-/=)
+    if(isDown('KeyQ','q')){ camCfg.customActive = true; camCfg.targetYaw += 105 * dt; }
+    if(isDown('KeyE','e')){ camCfg.customActive = true; camCfg.targetYaw -= 105 * dt; }
+    if(isDown('Equal','=')){
+      const p = CAM_PRESETS[camCfg.preset];
+      if(p.mode !== 'fp'){ camCfg.customActive = true; camCfg.targetDist = Math.max(p.minDist, camCfg.targetDist - 2.6 * dt); }
+    }
+    if(isDown('Minus','-')){
+      const p = CAM_PRESETS[camCfg.preset];
+      if(p.mode === 'fp') selectCamPreset(0, true);
+      else { camCfg.customActive = true; camCfg.targetDist = Math.min(p.maxDist, camCfg.targetDist + 2.6 * dt); }
+    }
+
+    // 2) Hold Space / F continuous interact
+    if((isDown('Space') || isDown('KeyF','f')) && ue && (ue.AllBodyActionMode === Di.CollectHoney || ue.AllBodyActionMode === Di.ShakingFruitTree)){
+      interactHeldTimer += dt;
+      if(interactHeldTimer >= 0.13){
+        interactHeldTimer = 0;
+        doInteractPulse();
+      }
+    }
+
+    // 3) Rock-Solid Camera-Relative WASD / Arrow Movement + Shift Sprint + Unstick Watchdog
+    if(ue && dn){
+      const modalOpen = hasModalDialog();
+      // Safety watchdog: never let banMove stay permanently stuck > 1.8s
+      if(dn.banMove){
+        dn.__banAge = (dn.__banAge || 0) + dt;
+        if(dn.__banAge > 1.8){ dn.banMove = false; dn.__banAge = 0; }
+      } else {
+        dn.__banAge = 0;
+      }
+      // Safety watchdog: if no modal dialog is open, never stay stuck with paused animation
+      if(!modalOpen && ue.animator && ue.animator.speed === 0 && ue.AllBodyActionMode === Di.None){
+        try { ue.resumeAnimation(); } catch(_){}
+      }
+      const ix = ((isDown('KeyD','d') || isDown('ArrowRight')) ? 1 : 0) - ((isDown('KeyA','a') || isDown('ArrowLeft')) ? 1 : 0);
+      const iy = ((isDown('KeyW','w') || isDown('ArrowUp')) ? 1 : 0) - ((isDown('KeyS','s') || isDown('ArrowDown')) ? 1 : 0);
+      const canMoveNow = !dn.banMove && !modalOpen && ue.AllBodyActionMode !== Di.ShakingFruitTree && ue.AllBodyActionMode !== Di.CollectHoney;
+
+      if((ix !== 0 || iy !== 0) && canMoveNow){
+        if(!dn.initPer){
+          try { Re.Instance.init(); } catch(_){}
+          dn.initPer = true;
+        }
+        if(dn.guideImage && dn.guideImage.visible) dn.guideImage.visible = false;
+
+        const len = Math.hypot(ix, iy);
+        const rx = ix / len, uy = iy / len;
+        const a = camCfg.yaw * Math.PI / 180;
+        const s = Math.sin(a), c = Math.cos(a);
+        const targetWX = -uy * s + rx * c;
+        const targetWZ = -uy * c - rx * s;
+
+        if(!kbMoving){
+          smoothWX = targetWX;
+          smoothWZ = targetWZ;
+        } else {
+          const turnK = 1 - Math.exp(-18 * dt);
+          smoothWX += (targetWX - smoothWX) * turnK;
+          smoothWZ += (targetWZ - smoothWZ) * turnK;
+          const sl = Math.hypot(smoothWX, smoothWZ);
+          if(sl > 0.001){ smoothWX /= sl; smoothWZ /= sl; }
+        }
+
+        if(ue.ZIsVertical){
+          dn.dir.x = -smoothWX;
+          dn.dir.y = -smoothWZ;
+        } else {
+          dn.dir.x = smoothWZ;
+          dn.dir.y = -smoothWX;
+        }
+
+        dn.stick_flag = true;
+        ue.MoveMode = Ti.Move;
+        kbMoving = true;
+
+        const sprinting = !!(keys.ShiftLeft || keys.ShiftRight);
+        if(!isMotorcycleActive() && ue.AllBodyActionMode === Di.None){
+          const baseSpd = (ue.UpBodyActionMode !== Ni.None) ? ue.walkSpeed : ue.runSpeed;
+          ue.mSpeed = sprinting ? baseSpd * 1.42 : baseSpd;
+        }
+      } else if(kbMoving){
+        kbMoving = false;
+        dn.stick_flag = false;
+        if(ue.AllBodyActionMode !== Di.ShakingFruitTree && ue.AllBodyActionMode !== Di.CollectHoney){
+          ue.MoveMode = Ti.Stop;
+        }
+        if(!isMotorcycleActive() && ue.AllBodyActionMode === Di.None){
+          ue.mSpeed = ue.runSpeed;
+        }
+      }
+    }
+
+    // 4) Realistic Camera Momentum, Walk Bobbing & Interpolation
+    const isMoving = !!(ue && ue.mMoveMode === Ti.Move && dn && dn.stick_flag);
+    const sprintingNow = !!(keys.ShiftLeft || keys.ShiftRight);
+    const speedFactor = isMotorcycleActive() ? 1.5 : (sprintingNow ? 1.25 : 1.0);
+    if(isMoving){
+      camCfg.bobPhase += dt * 9.5 * speedFactor;
+      camCfg.bobAmp += (1 - camCfg.bobAmp) * Math.min(1, dt * 9);
+    } else {
+      camCfg.bobAmp += (0 - camCfg.bobAmp) * Math.min(1, dt * 9);
+    }
+
+    if(activeCharNode && activeCharNode.transform){
+      const px = activeCharNode.transform.position.x;
+      const pz = activeCharNode.transform.position.z;
+      if(camCfg.prevCharX !== null){
+        const dx = px - camCfg.prevCharX;
+        const dz = pz - camCfg.prevCharZ;
+        if(Math.hypot(dx, dz) < 0.8){
+          camCfg.lagX = Math.max(-0.12, Math.min(0.12, camCfg.lagX - dx * 0.36));
+          camCfg.lagZ = Math.max(-0.12, Math.min(0.12, camCfg.lagZ - dz * 0.36));
+        }
+      }
+      camCfg.prevCharX = px;
+      camCfg.prevCharZ = pz;
+    }
+    const lagDecay = Math.exp(-8.5 * dt);
+    camCfg.lagX *= lagDecay;
+    camCfg.lagZ *= lagDecay;
+
+    const cam = hn.Instance && hn.Instance.mainCamera;
+    if(cam && camCfg.customActive){
+      const k = 1 - Math.exp(-14 * dt);
+      camCfg.yaw += (camCfg.targetYaw - camCfg.yaw) * k;
+      camCfg.pitch += (camCfg.targetPitch - camCfg.pitch) * k;
+      camCfg.dist += (camCfg.targetDist - camCfg.dist) * k;
+      camCfg.fov += (camCfg.targetFov - camCfg.fov) * k;
+      camCfg.curTargetY += (camCfg.targetY - camCfg.curTargetY) * k;
+      camCfg.curShoulder += (camCfg.shoulder - camCfg.curShoulder) * k;
+      applyCameraImmediate();
+    }
+
+    // 5) Expanded Living Ocean Waves + Swell
+    if(activeWaterMat && activeWaterMat.tilingOffset){
+      activeWaterMat.tilingOffset = new Laya.Vector4(
+        activeWaterMat.tilingOffset.x || 1,
+        activeWaterMat.tilingOffset.y || 1,
+        (perfTime * 0.022) % 1,
+        Math.sin(perfTime * 0.42) * 0.016
+      );
+    }
+    if(activeWaterNode && activeWaterNode.transform){
+      activeWaterNode.transform.localPositionY = -0.13 + Math.sin(perfTime * 0.85) * 0.014;
+    }
+
+    // 6) Optional Live Day-Night Cycle
+    if(dayNightCycle){
+      cyclePhase = (cyclePhase + dt * 0.032) % ATMOS.length;
+      applyAtmosphereBlended(cyclePhase);
+      const nearest = Math.floor(cyclePhase) % ATMOS.length;
+      if(nearest !== atmoIdx){
+        atmoIdx = nearest;
+        const btn = document.getElementById('btnAtmo');
+        if(btn) btn.textContent = ATMOS[atmoIdx].label;
+      }
+    }
+
+    // 7) Living World 3D Animation (archipelago, sailboats, windmills, lighthouse, wildlife, petals, foliage)
+    LivingWorld.update(dt, perfTime);
+    PFArt.update(dt, perfTime, In.Instance && In.Instance.baseBlockDataDic, activeScene3D, hn.Instance && hn.Instance.mainCamera);
+  });
+};
+
+/*@@include movement.js*/
+
+/*@@include farmlife.js*/
+
+// ============================================================================
+// 5. Sequential Script Loader & Boot Sequence
+// ============================================================================
+const scriptQueue = [];
+let scriptBusy = false;
+function pumpScripts(){
+  if(scriptBusy || !scriptQueue.length) return;
+  scriptBusy = true;
+  const item = scriptQueue.shift();
+  const s = document.createElement('script');
+  s.async = false;
+  const resolved = VFS_URLS[item.url] || VFS_URLS[normPath(item.url)] || item.url;
+  s.src = resolved;
+  s.onload = function(){
+    s.parentNode && s.parentNode.removeChild(s);
+    scriptBusy = false;
+    if(item.cb) item.cb();
+    pumpScripts();
+  };
+  s.onerror = function(){
+    scriptBusy = false;
+    pumpScripts();
+  };
+  document.body.appendChild(s);
+}
+window.loadLib = function(url, cb){
+  scriptQueue.push({url: url, cb: cb});
+  pumpScripts();
+};
+
+const EMBEDDED_ZIP_B64 = "@@BUNDLE@@";
+
+(async function boot(){
+  const bar = document.getElementById('bootBar');
+  const status = document.getElementById('bootStatus');
+  try {
+    await unpackEmbeddedZip(EMBEDDED_ZIP_B64, p => {
+      const pct = Math.round(p * 100);
+      bar.style.width = pct + '%';
+      status.textContent = 'Unpacking Ultra 3D assets… ' + pct + '%';
+    });
+    status.textContent = 'Building full-map living world…';
+    bar.style.width = '100%';
+    window.isXiazaiComplete = true;
+    window.loadLib('index.js', function(){
+      setTimeout(function(){
+        if(typeof window.xiazaiComplete === 'function') window.xiazaiComplete();
+        const ov = document.getElementById('bootOverlay');
+        if(ov){ ov.classList.add('done'); setTimeout(()=>ov.remove(), 500); }
+      }, 450);
+    });
+  } catch(err){
+    status.textContent = 'Error loading bundle: ' + err.message;
+  }
+})();
+})();
+</script>
+</body>
+</html>
