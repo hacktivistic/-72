@@ -433,6 +433,12 @@ const PFArt = (function(){
     bale(-0.018, 0.070, -0.040, 0.058, 0.094, 0.5); bale(0.052, 0.050, 0.062, 0.038, 0.066, -0.55);
     return bales = mb.mesh();
   }
+  // runs the moment a tile appears; the slower leaf and grass dressing follows tile by tile
+  function swapHay(node, depth){
+    if(!node || depth > 9 || node.destroyed) return;
+    if(/^cj_caoduo/.test(node.name) && node.meshRenderer && !skinned.has(node)) { dressTrees(node, 0); return; }
+    for(let i = 0; i < node.numChildren; i++) swapHay(node.getChildAt(i), depth + 1);
+  }
   function dressTrees(node, depth){
     if(!node || depth > 9 || node.destroyed || /^pf|^enh|LivingWorld/.test(node.name)) return;
     const mf = node.meshFilter;
@@ -506,7 +512,7 @@ const PFArt = (function(){
     block.addChild(s); s.transform.position = V3(x, 0.001, z); s.transform.rotationEuler = V3(0, 0, 0);
   }
 
-  const tiles = new Map(); let lastScan = -9;
+  const tiles = new Map(); let lastScan = -9, scans = 0;
   function signature(n, d){ let s = n.active ? 1 : 0; if(d < 4) for(let i = 0; i < n.numChildren; i++){ const c = n.getChildAt(i); if(!/^pf|^enh/.test(c.name)) s += 1 + signature(c, d + 1); } return s; }
   let detail = 1; const leafNodes = [];
   // near tiles get grass and leaf shells; far away the original smooth canopies read the same
@@ -515,25 +521,28 @@ const PFArt = (function(){
     for(const e of tiles.values()){ const g = e.node.destroyed ? null : e.node.getChildByName('pfGrass'); if(g) g.active = Math.hypot(p.x - e.x, p.y, p.z - e.z) < gr; }
     for(let i = leafNodes.length - 1; i >= 0; i--){ const n = leafNodes[i]; if(n.destroyed){ leafNodes.splice(i, 1); continue; } const q = n.parent.transform.position; n.active = Math.hypot(p.x - q.x, p.y, p.z - q.z) < lr; }
   }
-  // grows/refreshes at most one tile per call so unlocking land never hitches
+  // grows/refreshes tiles within a small time budget per call so unlocking land never hitches
   function tendTiles(dic, t, scene){
-    if(!dic || !atlas) return;
-    if(t - lastScan > 1.6){
-      lastScan = t; let gone = false;
+    if(!dic) return;
+    if(!atlas){ for(const k in dic) if(dic[k] && dic[k].blockModel) swapHay(dic[k].blockModel, 0); return; }
+    const now = performance.now() / 1000, t0 = now;
+    if(now - lastScan > (scans < 24 ? 0.25 : 1.2)){
+      if(tiles.size) scans++;
+      lastScan = now; let gone = false;
       for(const [k, e] of tiles) if(!dic[k] || dic[k].blockModel !== e.node || e.node.destroyed){ tiles.delete(k); gone = true; }
       if(gone) SH.data.set(SH.base);
       for(const k in dic){
         const e = dic[k], node = e && e.blockModel; if(!node || node.destroyed) continue;
         let rec = tiles.get(k); if(!rec){ rec = { node, sig: -1, x: e.x, z: e.z, fresh: true }; tiles.set(k, rec); }
         if((rec.fresh || gone) && !/Bri(d)?ge/.test(node.name)) shoreStamp(rec.x, rec.z, 0.6, (x, z) => { const qx = Math.max(Math.abs(x) - 0.56, 0), qz = Math.max(Math.abs(z) - 0.56, 0); return Math.hypot(qx, qz); });
-        rec.fresh = false; const sg = signature(node, 0); if(sg !== rec.sig){ rec.sig = sg; rec.dirty = true; }
+        rec.fresh = false; const sg = signature(node, 0); if(sg !== rec.sig){ rec.sig = sg; rec.dirty = true; swapHay(node, 0); }
       }
       shoreUpload();
     }
     for(const rec of tiles.values()) if(rec.dirty){
       rec.dirty = false;
       try { dressTrees(rec.node, 0); if(!/^Switch|Bri(d)?ge/.test(rec.node.name)){ const m = rec.node.getChildByName('model'), mt = m && m.meshRenderer && m.meshRenderer.sharedMaterial; growTile(rec.node, rec.x, rec.z, !!(mt && /cj-2/.test(mt.name))); } } catch(e){ console.warn('tile', e); }
-      break;
+      if(performance.now() / 1000 - t0 > 0.008) break;
     }
   }
 
@@ -612,14 +621,14 @@ const PFArt = (function(){
     for(const d of [-1, 1]){ fin([[0, 0.004, -0.33], [d * 0.10, 0.004, -0.43], [0, 0.004, -0.38]], [0, 1, 0]); fin([[d * 0.055, -0.02, 0.14], [d * 0.055, -0.02, 0.06], [d * 0.15, -0.07, 0.02]], [0, 1, 0]); }
     const dm = m.mesh();
     for(let i = 0; i < 3; i++){
-      const g = sprite(dm, mats.solidDS, root, 'pfDolphin'), r = [0, 1].map(() => sprite(wakeMesh, foam, root, 'splash')); g.active = r[0].active = r[1].active = false;
+      const g = sprite(dm, mats.solidDS, root, 'pfDolphin'), r = [0, 1].map(() => sprite(wakeMesh, foam, root, 'splash')); g.transform.localScale = V3(0.6, 0.6, 0.6); g.active = r[0].active = r[1].active = false;
       pods.push({ g, r, t: i ? 0.45 * i : 0, x: 0, z: 0, a: 0, next: 3 });
     }
     const puff = new MB(); puff.blob(0, 0, 0, 0.16, 0.15, 0.16, 12, () => [1, 1, 1], 0.12, 5); const pm = puff.mesh(), sm = new Laya.UnlitMaterial(); sm.renderMode = Laya.UnlitMaterial.RENDERMODE_TRANSPARENT; sm.albedoColor = V4(0.97, 0.97, 1, 0.42);
     for(const c of chimneys) for(let i = 0; i < 5; i++) smoke.push({ s: sprite(pm, sm, c.node, 'smoke'), c, ph: i / 5 });
   }
   const openWater = (x, z, d) => { for(const r of tiles.values()) if(Math.abs(r.x - x) < d && Math.abs(r.z - z) < d) return false; return true; };
-  function updateWildlife(dt, t, scene){
+  function updateWildlife(dt, t, scene, cam){
     const ch = scene && scene.getChildByName('Character'); if(!ch || !tiles.size || !ducks.length) return;
     const p = ch.transform.position;
     // ducks paddle a small loop on the nearest stretch of open water, clear of land and build plots
@@ -640,8 +649,8 @@ const PFArt = (function(){
     // a pod surfaces together, then swims off somewhere else
     const lead = pods[0]; lead.next -= dt;
     if(lead.next <= 0){
-      lead.next = 9 + Math.random() * 6; const a = Math.random() * TAU, r = 5 + Math.random() * 3, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = a + PI / 2;
-      const clear = [-1, 0, 1, 2].every(q => openWater(x + Math.sin(h) * q, z + Math.cos(h) * q, 1.3)) && Math.hypot(x - MAP.x, z - MAP.z) < 14;
+      lead.next = 9 + Math.random() * 6; const a = Math.random() * TAU, r = 6 + Math.random() * 3, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, h = a + PI / 2;
+      const clear = [-1, 0, 1, 2].every(q => (!cam || Math.hypot(x - cam.transform.position.x, z - cam.transform.position.z) > 4.5) && openWater(x + Math.sin(h) * q, z + Math.cos(h) * q, 2.2)) && Math.hypot(x - MAP.x, z - MAP.z) < 14;
       if(clear) pods.forEach((o, i) => { o.a = h; o.x = x + Math.cos(h) * (i - 1) * 0.42; o.z = z - Math.sin(h) * (i - 1) * 0.42; o.t = -0.28 * i; }); else lead.next = 1;
     }
     for(const o of pods){
@@ -707,7 +716,7 @@ const PFArt = (function(){
       for(const m of [mats.wind, skyMat, seaMat]) m._shaderValues.setNumber(timeId, clock);
       if(guide && !guide.destroyed && cam){ const g = guide.transform.position, c = cam.transform.position; guide.transform.rotationEuler = V3(0, Math.atan2(c.x - g.x, c.z - g.z) * 180 / PI + Math.sin(t * 2.4) * 28, 0); }
       if(chevron && !chevron.destroyed){ const k = 1 + Math.sin(t * 5) * 0.08; chevron.transform.localScale = V3(k, 1, k); }
-      tendTiles(dic, t, scene); updateWildlife(dt, t, scene);
+      tendTiles(dic, t, scene); updateWildlife(dt, t, scene, cam);
       if((frame = (frame + 1) % 12) === 0) cullDetail(cam);
     }
   };
